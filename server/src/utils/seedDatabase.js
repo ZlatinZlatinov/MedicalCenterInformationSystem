@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Departments = require('../models/Departments');
 const Specialties = require('../models/Specialties');
 const Doctor = require('../models/Doctor');
+const DoctorSpecialty = require('../models/DoctorSpecialty');
 const Nurse = require('../models/Nurse');
 const DoctorSchedule = require('../models/DoctorSchedule');
 const Appointments = require('../models/Appointment');
@@ -117,6 +118,7 @@ async function clearTables() {
     try {
         await Appointments.destroy({ where: {}, force: true });
         await DoctorSchedule.destroy({ where: {}, force: true });
+        await DoctorSpecialty.destroy({ where: {}, force: true });
         await Doctor.destroy({ where: {}, force: true });
         await Nurse.destroy({ where: {}, force: true });
         await User.destroy({ where: {}, force: true });
@@ -219,7 +221,7 @@ async function seedUsers(transaction) {
     return createdUsers;
 }
 
-// Seed Doctors
+// Seed Doctors and M:N DoctorSpecialties
 async function seedDoctors(users, departments, specialties, transaction) {
     const doctorUsers = users.filter(u => u.role === 'doctor');
     const doctors = [];
@@ -230,15 +232,9 @@ async function seedDoctors(users, departments, specialties, transaction) {
     for (let i = 0; i < doctorUsers.length; i++) {
         const user = doctorUsers[i];
         const department = getRandomElement(departments);
-        const allowedSpecialtyNames = departmentSpecialtyMap[department.name] || specialtyNames;
-        const allowedSpecialties = allowedSpecialtyNames
-            .map(name => specialtiesByName[name])
-            .filter(Boolean);
-        const specialty = getRandomElement(allowedSpecialties.length ? allowedSpecialties : fallbackSpecialties);
 
         doctors.push({
             userId: user.id,
-            specialtyId: specialty.id,
             departmentId: department.id,
             licenseNumber: `MD-${getRandomInt(10000, 99999)}-${getRandomInt(2000, 2024)}`,
             education: getRandomElement(EDUCATION_OPTIONS),
@@ -253,6 +249,44 @@ async function seedDoctors(users, departments, specialties, transaction) {
 
     const createdDoctors = await Doctor.bulkCreate(doctors, { transaction });
     console.log(`✓ Seeded ${createdDoctors.length} doctors`);
+
+    // Seed DoctorSpecialty entries (M:N)
+    const doctorSpecialtyEntries = [];
+    for (let i = 0; i < createdDoctors.length; i++) {
+        const doc = createdDoctors[i];
+        const department = departments.find(d => d.id === doc.departmentId) || departments[0];
+        const allowedSpecialtyNames = departmentSpecialtyMap[department.name] || specialtyNames;
+        const allowedSpecialties = allowedSpecialtyNames
+            .map(name => specialtiesByName[name])
+            .filter(Boolean);
+        const pool = allowedSpecialties.length ? allowedSpecialties : fallbackSpecialties;
+
+        // Primary specialty
+        const primarySpecialty = getRandomElement(pool);
+        doctorSpecialtyEntries.push({
+            doctorId: doc.id,
+            specialtyId: primarySpecialty.id,
+            isPrimary: true
+        });
+
+        // 50% chance of a second (secondary) specialty to demonstrate M:N
+        if (Math.random() > 0.4 && fallbackSpecialties.length > 1) {
+            // Pick a secondary specialty different from primary
+            const otherSpecialties = fallbackSpecialties.filter(s => s.id !== primarySpecialty.id);
+            const secondarySpecialty = getRandomElement(otherSpecialties);
+            if (secondarySpecialty) {
+                doctorSpecialtyEntries.push({
+                    doctorId: doc.id,
+                    specialtyId: secondarySpecialty.id,
+                    isPrimary: false
+                });
+            }
+        }
+    }
+
+    const createdDoctorSpecialties = await DoctorSpecialty.bulkCreate(doctorSpecialtyEntries, { transaction });
+    console.log(`✓ Seeded ${createdDoctorSpecialties.length} doctor-specialty M:N associations`);
+
     return createdDoctors;
 }
 
