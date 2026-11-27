@@ -2,6 +2,7 @@ const { sendDoctorApprovalEmail } = require('../config/mail');
 const Departments = require('../models/Departments');
 const Doctor = require('../models/Doctor');
 const Specialties = require('../models/Specialties');
+const DoctorSpecialty = require('../models/DoctorSpecialty');
 const User = require('../models/User');
 
 async function getDoctorById(doctorId) {
@@ -12,18 +13,35 @@ async function getDoctorById(doctorId) {
         include: [
             { model: User, as: 'User', attributes: ['username', 'phoneNumber'], required: false },
             { model: Departments, as: 'Department', attributes: ['name'] },
-            { model: Specialties, as: 'Specialty', attributes: ['name'] },
+            {
+                model: Specialties,
+                as: 'Specialties',
+                attributes: ['id', 'name'],
+                through: { attributes: ['isPrimary'] }
+            },
         ],
-        attributes: ['profilePicture', 'education', 'description', 'experience', 'isNzok'],
+        attributes: ['id', 'profilePicture', 'education', 'description', 'experience', 'isNzok'],
     });
 
+    if (!doctor) {
+        const error = new Error('Doctor not found!');
+        error.statusCode = 404;
+        throw error;
+    }
+
     const doctorData = doctor.get({ plain: true });
+    const primarySpecialty = doctorData.Specialties?.find(s => s.DoctorSpecialty?.isPrimary)?.name
+        || doctorData.Specialties?.[0]?.name
+        || null;
+    const specialtiesList = (doctorData.Specialties || []).map(s => s.name);
 
     return {
+        id: doctorData.id,
         imgSrc: doctorData.profilePicture,
         doctorName: doctorData.User?.username,
         department: doctorData.Department?.name || null,
-        specialty: doctorData.Specialty?.name || null,
+        specialty: primarySpecialty,
+        specialties: specialtiesList,
         experience: doctorData.experience,
         description: doctorData.description,
         education: doctorData.education,
@@ -32,7 +50,7 @@ async function getDoctorById(doctorId) {
     };
 }
 
-async function getDoctorsByFilters(filters) {
+async function getDoctorsByFilters(filters = {}) {
     // Build include array with conditional filtering on related tables
     const includes = [
         {
@@ -40,29 +58,29 @@ async function getDoctorsByFilters(filters) {
             as: 'User',
             attributes: ['username'],
             required: false
+        },
+        {
+            model: Departments,
+            as: 'Department',
+            attributes: ['name'],
+            required: false,
         }
     ];
 
-    // Add Department include with conditional filtering
-    const departmentInclude = {
-        model: Departments,
-        as: 'Department',
-        attributes: ['name'],
-        required: false,
-    };
     if (filters.department) {
-        departmentInclude.where = { name: filters.department };
-        departmentInclude.required = true;
+        includes[1].where = { name: filters.department };
+        includes[1].required = true;
     }
-    includes.push(departmentInclude);
 
-    // Add Specialty include with conditional filtering
+    // Add Specialty include with conditional filtering over M:N association
     const specialtyInclude = {
         model: Specialties,
-        as: 'Specialty',
-        attributes: ['name'],
+        as: 'Specialties',
+        attributes: ['id', 'name'],
+        through: { attributes: ['isPrimary'] },
         required: false,
     };
+
     if (filters.specialty) {
         specialtyInclude.where = { name: filters.specialty };
         specialtyInclude.required = true;
@@ -74,22 +92,50 @@ async function getDoctorsByFilters(filters) {
         attributes: ['id', 'profilePicture', 'experience']
     });
 
-    // Transform the response to return flat structure
+    // Transform the response to return both backward-compatible 'specialty' and 'specialties' array
     return doctors.map(doctor => {
         const doctorData = doctor.get({ plain: true });
+        const primarySpecialty = doctorData.Specialties?.find(s => s.DoctorSpecialty?.isPrimary)?.name
+            || doctorData.Specialties?.[0]?.name
+            || null;
+        const specialtiesList = (doctorData.Specialties || []).map(s => s.name);
+
         return {
             username: doctorData.User?.username || null,
             doctorId: doctorData.id,
             profilePicture: doctorData.profilePicture,
             department: doctorData.Department?.name || null,
-            specialty: doctorData.Specialty?.name || null,
+            specialty: primarySpecialty,
+            specialties: specialtiesList,
             experience: doctorData.experience
         };
     });
 }
 
 async function createDoctor(payload) {
-    return Doctor.create(payload);
+    const { specialtyId, specialtyIds, ...doctorData } = payload;
+    const doctor = await Doctor.create(doctorData);
+
+    const specialtiesToAttach = [];
+    if (Array.isArray(specialtyIds) && specialtyIds.length > 0) {
+        specialtiesToAttach.push(...specialtyIds.map((id, index) => ({
+            doctorId: doctor.id,
+            specialtyId: id,
+            isPrimary: index === 0,
+        })));
+    } else if (specialtyId) {
+        specialtiesToAttach.push({
+            doctorId: doctor.id,
+            specialtyId: specialtyId,
+            isPrimary: true,
+        });
+    }
+
+    if (specialtiesToAttach.length > 0) {
+        await DoctorSpecialty.bulkCreate(specialtiesToAttach);
+    }
+
+    return doctor;
 }
 
 async function approveDoctor(doctorId) {
@@ -99,7 +145,12 @@ async function approveDoctor(doctorId) {
         },
         include: [
             { model: User, as: 'User', attributes: ['email', 'username', 'role', 'id'] },
-            { model: Specialties, as: 'Specialty', attributes: ['name'] }
+            {
+                model: Specialties,
+                as: 'Specialties',
+                attributes: ['name'],
+                through: { attributes: ['isPrimary'] }
+            }
         ]
     });
 
@@ -118,14 +169,19 @@ async function approveDoctor(doctorId) {
     const doctorData = doctor.get({ plain: true });
     await sendDoctorApprovalEmail(doctorData.User.email, doctorData.User.username);
 
+    const primarySpecialty = doctorData.Specialties?.find(s => s.DoctorSpecialty?.isPrimary)?.name
+        || doctorData.Specialties?.[0]?.name
+        || null;
+
     return {
         imgSrc: doctorData.profilePicture,
         doctorName: doctorData.User?.username,
-        specialty: doctorData.Specialty.name || null,
+        specialty: primarySpecialty,
+        specialties: (doctorData.Specialties || []).map(s => s.name),
         experience: doctorData.experience,
         description: doctorData.description,
         education: doctorData.education
-    }
+    };
 }
 
 async function declineDoctor(doctorId) {
@@ -135,24 +191,37 @@ async function declineDoctor(doctorId) {
         },
         include: [
             { model: User, as: 'User', attributes: ['email', 'username'] },
-            { model: Specialties, as: 'Specialty', attributes: ['name'] }
+            {
+                model: Specialties,
+                as: 'Specialties',
+                attributes: ['name'],
+                through: { attributes: ['isPrimary'] }
+            }
         ]
     });
+
+    if (!doctor) {
+        throw new Error('Doctor not found!');
+    }
 
     await doctor.update({
         isActive: false
     });
 
     const doctorData = doctor.get({ plain: true });
+    const primarySpecialty = doctorData.Specialties?.find(s => s.DoctorSpecialty?.isPrimary)?.name
+        || doctorData.Specialties?.[0]?.name
+        || null;
 
     return {
         imgSrc: doctorData.profilePicture,
         doctorName: doctorData.User?.username,
-        specialty: doctorData.Specialty.name || null,
+        specialty: primarySpecialty,
+        specialties: (doctorData.Specialties || []).map(s => s.name),
         experience: doctorData.experience,
         description: doctorData.description,
         education: doctorData.education
-    }
+    };
 }
 
 module.exports = {
@@ -161,4 +230,4 @@ module.exports = {
     createDoctor,
     approveDoctor,
     declineDoctor
-}
+};
