@@ -2,7 +2,7 @@ const authController = require('express').Router();
 const { body, header, validationResult } = require('express-validator');
 
 const { sendVerificationEmail } = require('../config/mail');
-const { loginUser, logOutUser } = require('../services/authService');
+const { loginUser, loginWithGoogle, logOutUser } = require('../services/authService');
 const { createVerificationToken, getTokenRecord } = require('../services/tokenService');
 const { createUser, findUserByEmail } = require('../services/userServices');
 const { errorParser } = require('../utils/errorParser');
@@ -31,6 +31,27 @@ authController.post('/login', isGuest(),
 
             const message = errorParser(error);
             res.status(401).json({ message });
+        }
+    });
+
+authController.post('/google', isGuest(),
+    body('idToken').trim().notEmpty().withMessage('Google ID token is required!'),
+    async (req, res) => {
+        try {
+            const errors = validationResult(req);
+
+            if (!errors.isEmpty()) {
+                return res.status(400).json(errors.array());
+            }
+
+            const payload = await loginWithGoogle(req.body.idToken);
+            res.json(payload);
+        } catch (error) {
+            console.error("Google authentication error: ", error);
+
+            const message = errorParser(error);
+            const statusCode = error.statusCode || 401;
+            res.status(statusCode).json({ message });
         }
     });
 
