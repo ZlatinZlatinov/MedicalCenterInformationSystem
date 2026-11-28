@@ -33,9 +33,9 @@ Medical Center Information System
 
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
-- Local:
-- Provider:
-- Linking:
+- Local: Email and password, hashed with bcrypt (salt rounds 10), email verification required before login.
+- Provider: Google OAuth 2.0 (OpenID Connect ID token verified on the backend via google-auth-library).
+- Linking: Single account per verified email. If a user signs in with Google and an account with the same email exists, the accounts are linked by setting googleId (and marking isVerified: true) ONLY IF Google reports email_verified === true. If no account exists, a new user is created with provider 'google', null password, and isVerified set to true. Both flows issue the same JWT session token.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
