@@ -1,8 +1,9 @@
 import { Link, useNavigate } from "react-router";
 import { Activity, MoveLeft, TriangleAlert } from 'lucide-react';
 import { useState } from "react";
-import { loginUser } from "../../../services/authService";
+import { loginUser, loginWithGoogle } from "../../../services/authService";
 import { useAuth } from "../../../Hooks/useAuth";
+import { GoogleLogin } from "@react-oauth/google";
 
 const initialMessage = "Sign in to access your MediCare account";
 
@@ -51,6 +52,25 @@ function LoginPage() {
         }
     }
 
+    async function handleGoogleSuccess(credentialResponse) {
+        try {
+            const authData = await loginWithGoogle(credentialResponse.credential);
+
+            setAuthUserData({
+                id: authData.id,
+                role: authData.role,
+                email: authData.email,
+                username: authData.username,
+                isLoggedIn: true,
+                accessToken: authData.accessToken,
+            });
+
+            navigate('/');
+        } catch (error) {
+            setFormMessage(error.message || "Google sign in failed!");
+        }
+    }
+
     return (
         <section id="login-page">
             <form id="login-form" className="auth-form" onSubmit={handleOnSubmit}>
@@ -89,7 +109,20 @@ function LoginPage() {
 
                     <div className="form-btn">
                         <input type="submit" value="Sign In" className="auth-btn" />
-                        <input type="button" value="Google" />
+                    </div>
+
+                    <div className="oauth-separator">
+                        <span>or sign in with</span>
+                    </div>
+
+                    <div className="google-btn-wrapper">
+                        <GoogleLogin
+                            onSuccess={handleGoogleSuccess}
+                            onError={() => setFormMessage("Google sign in failed!")}
+                            text="signin_with"
+                            shape="rectangular"
+                            width="100%"
+                        />
                     </div>
                 </div>
 

@@ -1,11 +1,15 @@
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Activity, MoveLeft, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { registerUser } from '../../../services/authService';
+import { registerUser, loginWithGoogle } from '../../../services/authService';
+import { useAuth } from '../../../Hooks/useAuth';
+import { GoogleLogin } from '@react-oauth/google';
 
 const initialMessage = "Join MediCare today";
 
 function RegisterPage() {
+    const { setAuthUserData } = useAuth();
+    const navigate = useNavigate();
     const [formMessage, setFormMessage] = useState(initialMessage);
     const [formData, setFormData] = useState({
         username: '',
@@ -50,6 +54,25 @@ function RegisterPage() {
             setFormMessage("Please, check your email for verification link.");
         } catch (error) {
             setFormMessage(error.message);
+        }
+    }
+
+    async function handleGoogleSuccess(credentialResponse) {
+        try {
+            const authData = await loginWithGoogle(credentialResponse.credential);
+
+            setAuthUserData({
+                id: authData.id,
+                role: authData.role,
+                email: authData.email,
+                username: authData.username,
+                isLoggedIn: true,
+                accessToken: authData.accessToken,
+            });
+
+            navigate('/');
+        } catch (error) {
+            setFormMessage(error.message || "Google registration failed!");
         }
     }
 
@@ -129,6 +152,20 @@ function RegisterPage() {
 
                     <div className="form-btn">
                         <input type="submit" className='auth-btn' value="Create Account" />
+                    </div>
+
+                    <div className="oauth-separator">
+                        <span>or register with</span>
+                    </div>
+
+                    <div className="google-btn-wrapper">
+                        <GoogleLogin
+                            onSuccess={handleGoogleSuccess}
+                            onError={() => setFormMessage("Google registration failed!")}
+                            text="signup_with"
+                            shape="rectangular"
+                            width="100%"
+                        />
                     </div>
                 </div>
 
