@@ -20,6 +20,26 @@ export async function loginUser(userData) {
     return data;
 }
 
+export async function loginWithGoogle(idToken) {
+    const response = await fetch(import.meta.env.VITE_SERVER_URL + END_POINT + '/google', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ idToken })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || "Google sign-in failed!");
+    }
+
+    sessionStorage.setItem('accessToken', data.accessToken);
+
+    return data;
+}
+
 export async function registerUser(userData) {
     const response = await fetch(import.meta.env.VITE_SERVER_URL + END_POINT + '/register', {
         method: 'POST',
