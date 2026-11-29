@@ -20,7 +20,9 @@ const diskStorage = multer.diskStorage({
         cb(null, uploadsDir);
     },
     filename: (req, file, cb) => {
-        cb(null, Date.now() + '-' + file.originalname);
+        // The name becomes part of a URL, so keep it ASCII
+        const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+        cb(null, Date.now() + '-' + safeName);
     }
 });
 
@@ -64,6 +66,7 @@ function documentFileFilter(req, file, cb) {
 // local disk, they go straight to Azure Blob in every environment.
 const uploadDocument = multer({
     storage: multer.memoryStorage(),
+    defParamCharset: 'utf8', // browsers send file names as UTF-8; the default latin1 garbles Cyrillic
     limits: { fileSize: DOCUMENT_MAX_FILE_SIZE },
     fileFilter: documentFileFilter,
 });
