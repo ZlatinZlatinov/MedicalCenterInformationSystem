@@ -4,6 +4,8 @@ const Doctor = require('../models/Doctor');
 const Specialties = require('../models/Specialties');
 const DoctorSpecialty = require('../models/DoctorSpecialty');
 const User = require('../models/User');
+const { requireRole } = require('./authorization');
+const { notFound } = require('../utils/errors');
 
 async function getDoctorById(doctorId) {
     const doctor = await Doctor.findOne({
@@ -138,7 +140,9 @@ async function createDoctor(payload) {
     return doctor;
 }
 
-async function approveDoctor(doctorId) {
+async function approveDoctor(actor, doctorId) {
+    requireRole(actor, 'admin');
+
     const doctor = await Doctor.findOne({
         where: {
             id: doctorId
@@ -155,7 +159,7 @@ async function approveDoctor(doctorId) {
     });
 
     if (!doctor) {
-        throw new Error('Doctor not found!');
+        throw notFound('Doctor not found!');
     }
 
     await doctor.update({
@@ -184,7 +188,9 @@ async function approveDoctor(doctorId) {
     };
 }
 
-async function declineDoctor(doctorId) {
+async function declineDoctor(actor, doctorId) {
+    requireRole(actor, 'admin');
+
     const doctor = await Doctor.findOne({
         where: {
             id: doctorId
@@ -201,7 +207,7 @@ async function declineDoctor(doctorId) {
     });
 
     if (!doctor) {
-        throw new Error('Doctor not found!');
+        throw notFound('Doctor not found!');
     }
 
     await doctor.update({
