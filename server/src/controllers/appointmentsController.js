@@ -1,7 +1,7 @@
 const { sendAppointmentConfirmationEmail } = require('../config/mail');
 const { hasUser, isDoctor } = require('../middlewares/guard');
 const { bookAppointment, getAppointmentsForPatient, cancelAppointment, getAppointmentsForDoctor } = require('../services/appointmentsService');
-const { errorParser } = require('../utils/errorParser');
+const { errorParser, getStatusCode } = require('../utils/errorParser');
 const { param, query, validationResult } = require('express-validator');
 
 const appontintmentsController = require('express').Router();
@@ -49,7 +49,7 @@ appontintmentsController.post('/', hasUser(),
         } catch (error) {
             console.log(error);
             const message = errorParser(error);
-            res.status(500).json({ message })
+            res.status(getStatusCode(error)).json({ message })
         }
     });
 
@@ -73,24 +73,14 @@ appontintmentsController.get('/patient/:patientId',
             const { patientId } = req.params;
             const { status } = req.query;
 
-            // Authorization: Users can only view their own appointments (or admin)
-            if (req.user.id !== patientId && req.user.role !== 'admin') {
-                return res.status(403).json({
-                    message: 'You are not authorized to view these appointments'
-                });
-            }
-
-            const where = { patientId };
-            if (status) {
-                where.status = status;
-            }
-
-            const payload = await getAppointmentsForPatient(where);
+            const payload = await getAppointmentsForPatient(req.user, patientId, status);
 
             res.status(200).json(payload);
         } catch (error) {
             console.error("Error fetching patient appointments: ", error);
-            res.status(500).json({ message: "Failed to fetch appointments" });
+            const statusCode = getStatusCode(error);
+            const message = statusCode === 500 ? "Failed to fetch appointments" : errorParser(error);
+            res.status(statusCode).json({ message });
         }
     }
 );
@@ -115,25 +105,14 @@ appontintmentsController.get('/doctor/:doctorId',
             const doctorId = req.params.doctorId;
             const { filter = 'all' } = req.query;
 
-            const User = require('../models/User');
-            const doctor = await User.findByPk(doctorId);
-
-            if (!doctor) {
-                return res.status(404).json({ message: 'Doctor not found' });
-            }
-
-            if (req.user.role !== 'admin' && req.user.id !== doctor.id) {
-                return res.status(403).json({
-                    message: 'You are not authorized to view these appointments'
-                });
-            }
-
-            const payload = await getAppointmentsForDoctor(doctorId, filter);
+            const payload = await getAppointmentsForDoctor(req.user, doctorId, filter);
 
             res.status(200).json(payload);
         } catch (error) {
             console.error("Error fetching doctor appointments: ", error);
-            res.status(500).json({ message: "Failed to fetch appointments" });
+            const statusCode = getStatusCode(error);
+            const message = statusCode === 500 ? "Failed to fetch appointments" : errorParser(error);
+            res.status(statusCode).json({ message });
         }
     }
 );
@@ -144,15 +123,15 @@ appontintmentsController.patch('/:id/cancel',
     async (req, res) => {
         const { id } = req.params;
         const { reason } = req.body;
-        const userId = req.user.id;
 
         try {
-            const appointment = await cancelAppointment(id, userId, reason);
+            const appointment = await cancelAppointment(id, req.user, reason);
             res.json(appointment);
         } catch (error) {
             console.error("Oops, something went wrong: ", error);
-
-            res.status(400).json({ message: "Failed to cancel appointment" });
+            const statusCode = getStatusCode(error, null);
+            const message = statusCode ? errorParser(error) : "Failed to cancel appointment";
+            res.status(statusCode ?? 400).json({ message });
         }
     });
 
