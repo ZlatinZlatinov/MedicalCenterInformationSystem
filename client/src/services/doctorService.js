@@ -72,6 +72,10 @@ export async function getDoctorSchedule(doctorId, date) {
 
     const data = await response.json();
 
+    if (!response.ok) {
+        throw new Error(data?.message || "Failed to fetch schedule");
+    }
+
     return data;
 }
 
@@ -85,6 +89,10 @@ export async function approveDoctor(accessToken, doctorId) {
 
     const data = await response.json();
 
+    if (!response.ok) {
+        throw new Error(data?.message || "Failed to approve doctor");
+    }
+
     return data;
 }
 
@@ -97,6 +105,10 @@ export async function declineDoctor(accessToken, doctorId) {
     });
 
     const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data?.message || "Failed to decline doctor");
+    }
 
     return data;
 }
