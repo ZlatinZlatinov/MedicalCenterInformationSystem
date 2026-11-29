@@ -1,8 +1,11 @@
 const Doctor = require("../models/Doctor");
 const User = require('../models/User');
 const Specialties = require('../models/Specialties');
+const { requireRole } = require('./authorization');
 
-async function getPendingUsers(filter) {
+async function getPendingUsers(actor, filter) {
+    requireRole(actor, 'admin');
+
     const where = {};
     console.log(filter);
     if (filter === "pending" || filter === "declined") {
