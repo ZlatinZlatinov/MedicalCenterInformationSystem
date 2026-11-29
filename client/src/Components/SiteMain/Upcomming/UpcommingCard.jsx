@@ -7,15 +7,16 @@ import { cancelAppointment } from "../../../services/appointmentsService";
 function UpcommingCard({
     username, email, appointmentDate,
     appointmentTime, status, isInitial,
-    appointmentId, accessToken }) {
+    appointmentId, accessToken, onCancelled }) {
 
     async function handleCancelAppointment(id, token) {
         try {
             await cancelAppointment(id, token);
+            onCancelled(id);
             alert("Cancellation confirmed!");
         } catch (error) {
             console.error(error);
-            alert("Cancellation failed!");
+            alert(`Cancellation failed! ${error.message}`);
         }
     }
 
@@ -37,7 +38,7 @@ function UpcommingCard({
             </div>
             <div className="management-card-actions">
                 <button>Complete</button>
-                <button onClick={(e) => handleCancelAppointment(appointmentId, accessToken)}>Cancel</button>
+                <button onClick={() => handleCancelAppointment(appointmentId, accessToken)}>Cancel</button>
             </div>
         </div>
     );

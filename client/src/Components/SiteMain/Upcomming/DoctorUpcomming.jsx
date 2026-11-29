@@ -1,7 +1,7 @@
 import { Calendar } from 'lucide-react';
 import UpcommingCard from './UpcommingCard';
 
-function DoctorUpcomming({filter, handleOnchange, appointments, accessToken}) {
+function DoctorUpcomming({filter, handleOnchange, appointments, accessToken, onCancelled}) {
     return (
         <section id="upcomming-appointments" className='management-section'>
             <div className='management-options'>
@@ -42,6 +42,7 @@ function DoctorUpcomming({filter, handleOnchange, appointments, accessToken}) {
                             isInitial={app.isInitial}
                             appointmentId={app.id}
                             accessToken={accessToken}
+                            onCancelled={onCancelled}
                         />);
                     }) : <p>No appointments found</p>}
                 </div>

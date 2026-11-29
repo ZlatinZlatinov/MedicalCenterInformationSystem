@@ -118,6 +118,11 @@ function CalendarApp({ doctorId, doctorName }) {
     };
 
     async function handleBookAppointment() {
+        if (!selectedSlot) {
+            alert("Please select a time slot!");
+            return;
+        }
+
         const payload = {
             doctorId,
             appointmentDate: toDateString(selectedDate),
@@ -132,6 +137,7 @@ function CalendarApp({ doctorId, doctorName }) {
             alert("Appointment booked");
         } catch (error) {
             console.log("Oops something went wrong\n", error);
+            alert(`Booking failed! ${error.message}`);
         }
     }
 

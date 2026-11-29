@@ -8,12 +8,17 @@ import { getStaffByFilters } from '../../../services/staffService';
 function ManageStaff() {
     const [searchParams, setSearchParams] = useSearchParams();
     const [staff, setStaff] = useState([]);
+    const [refreshCount, setRefreshCount] = useState(0);
     const { authUserData } = useAuth();
 
     const filter = searchParams.get('filter') || "pending";
 
     function handleOnchange(e) {
         setSearchParams({ filter: e.target.value });
+    }
+
+    function handleOnChanged() {
+        setRefreshCount(prev => prev + 1);
     }
 
     useEffect(() => {
@@ -23,12 +28,13 @@ function ManageStaff() {
                 setStaff(data);
             } catch (error) {
                 console.error(error);
-                alert("Fetching staff failed!");
+                setStaff([]);
+                alert(`Fetching staff failed! ${error.message}`);
             }
         }
 
         fetchStaff();
-    }, [filter]);
+    }, [filter, refreshCount]);
 
     return (
         <section id="manage-staff" className='management-section'>
@@ -66,7 +72,8 @@ function ManageStaff() {
                         type={s.type}
                         email={s.email} specialization={s.specialization}
                         accessToken={authUserData.accessToken}
-                        doctorId={s.doctorId} />)
+                        doctorId={s.doctorId}
+                        onChanged={handleOnChanged} />)
                         : <p>No staff found by criteria: {filter}</p>
                     }
 

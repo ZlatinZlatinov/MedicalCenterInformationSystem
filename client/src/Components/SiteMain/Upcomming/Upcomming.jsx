@@ -18,6 +18,10 @@ function UpcommingAppointments() {
         setSearchParams({ [queryOptions]: value });
     }
 
+    function handleOnCancelled(appointmentId) {
+        setAppointments(prev => prev.filter((app) => app.id !== appointmentId));
+    }
+
     useEffect(() => {
         async function fetchUpcommingAppointments() {
             try {
@@ -25,7 +29,8 @@ function UpcommingAppointments() {
                 setAppointments(data);
             } catch (error) {
                 console.error(error);
-                alert("Fetching appointments failed!");
+                setAppointments([]);
+                alert(`Fetching appointments failed! ${error.message}`);
             }
         }
 
@@ -33,8 +38,8 @@ function UpcommingAppointments() {
     }, [query]);
 
     return (
-        path === 'doctor' ? <DoctorUpcomming accessToken={authUserData.accessToken} filter={query} handleOnchange={handleOnchange} appointments={appointments} />
-            : < UserUpcomming accessToken={authUserData.accessToken} handleOnchange={handleOnchange} status={query} appointments={appointments} />
+        path === 'doctor' ? <DoctorUpcomming accessToken={authUserData.accessToken} filter={query} handleOnchange={handleOnchange} appointments={appointments} onCancelled={handleOnCancelled} />
+            : < UserUpcomming accessToken={authUserData.accessToken} handleOnchange={handleOnchange} status={query} appointments={appointments} onCancelled={handleOnCancelled} />
     );
 }
 

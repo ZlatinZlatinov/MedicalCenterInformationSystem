@@ -1,25 +1,27 @@
 import { approveDoctor, declineDoctor } from "../../../services/doctorService";
 
-function StaffCard({ username, type, email, specialization, accessToken, doctorId }) {
+function StaffCard({ username, type, email, specialization, accessToken, doctorId, onChanged }) {
     async function handleApprove() {
         try {
             const data = await approveDoctor(accessToken, doctorId);
+            onChanged();
             alert("Doctor approved successfully!");
             console.log(data);
         } catch (error) {
             console.error(error);
-            alert("Doctor approval failed!");
+            alert(`Doctor approval failed! ${error.message}`);
         }
     }
 
     async function handleDecline() {
         try {
             const data = await declineDoctor(accessToken, doctorId);
+            onChanged();
             alert("Doctor declined successfully!");
             console.log(data);
         } catch (error) {
             console.error(error);
-            alert("Doctor decline failed!");
+            alert(`Doctor decline failed! ${error.message}`);
         }
     }
 
