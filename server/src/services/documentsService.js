@@ -2,12 +2,32 @@ const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const Document = require('../models/Document');
 const { uploadBlob, downloadBlob, deleteBlob } = require('./blobStorageService');
+const { requireUser } = require('./authorization');
 
 function computeChecksum(buffer) {
     return crypto.createHash('sha256').update(buffer).digest('hex');
 }
 
-async function createDocument({ file, ownerId, uploadedBy, documentType, documentName }) {
+// Patients upload for themselves; only doctors/admins may upload on behalf of another owner
+function resolveOwnerId(actor, requestedOwnerId) {
+    if (!requestedOwnerId || requestedOwnerId === actor.id) {
+        return actor.id;
+    }
+
+    if (actor.role !== 'doctor' && actor.role !== 'admin') {
+        const err = new Error('Not authorized to upload documents for another user');
+        err.status = 403;
+        throw err;
+    }
+
+    return requestedOwnerId;
+}
+
+async function createDocument(actor, { file, ownerId: requestedOwnerId, documentType, documentName }) {
+    requireUser(actor);
+
+    const ownerId = resolveOwnerId(actor, requestedOwnerId);
+    const uploadedBy = actor.id;
     const documentId = uuidv4();
     const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
     const blobName = `${ownerId}/${documentId}-${safeName}`;
@@ -34,6 +54,8 @@ async function createDocument({ file, ownerId, uploadedBy, documentType, documen
 }
 
 async function getDocumentBuffer(documentId, requestingUser) {
+    requireUser(requestingUser);
+
     const document = await Document.findByPk(documentId);
     if (!document || document.status === 'deleted') {
         const err = new Error('Document not found');
@@ -48,6 +70,8 @@ async function getDocumentBuffer(documentId, requestingUser) {
 }
 
 async function listDocumentsForUser(requestingUser) {
+    requireUser(requestingUser);
+
     if (requestingUser.role === 'admin') {
         return Document.findAll({ where: { status: 'active' } });
     }
@@ -57,6 +81,8 @@ async function listDocumentsForUser(requestingUser) {
 }
 
 async function softDeleteDocument(documentId, requestingUser) {
+    requireUser(requestingUser);
+
     const document = await Document.findByPk(documentId);
     if (!document) {
         const err = new Error('Document not found');
