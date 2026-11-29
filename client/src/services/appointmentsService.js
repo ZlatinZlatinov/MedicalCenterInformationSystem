@@ -10,11 +10,11 @@ export async function bookAppointment(payload, accessToken) {
         body: JSON.stringify(payload)
     });
 
-    if (response.status !== 201) {
-        throw new Error("Failed to book an appointment");
-    }
-
     const data = await response.json();
+
+    if (response.status !== 201) {
+        throw new Error(data?.message || "Failed to book an appointment");
+    }
 
     return data;
 }
@@ -28,6 +28,11 @@ export async function getUpcommingAppointments(accessToken, doctorId, filter, pa
     });
 
     const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data?.message || "Failed to fetch appointments");
+    }
+
     return data;
 }
 
@@ -42,6 +47,10 @@ export async function cancelAppointment(id, accessToken, reason = 'Cancelled by 
     });
 
     const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data?.message || "Failed to cancel appointment");
+    }
 
     return data;
 }
