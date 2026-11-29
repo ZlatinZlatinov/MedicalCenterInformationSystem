@@ -10,7 +10,7 @@ MediCare is a comprehensive medical center information system that manages appoi
 <!-- How to install, run, test. Keep these exact and working. -->
 - Install: npm install
 - Run: npm start
-- Test: npm test
+- Test: npm test (until the root `package.json` exists, run it in `server/`)
 - Coverage: npm run coverage
 - MCP server: npm run --silent mcp
 
@@ -31,8 +31,10 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The model feature
 <!-- Provider, env var, and the call site. -->
-- The provider is named in exactly one file: 
-- The key comes from an environment variable and is never committed or logged.
+- The provider is named in exactly one file: `server/src/integrations/modelClient.js`. Call site: `server/src/services/aiTriageService.js`. Fallback: `server/src/services/triageRules.js`.
+- The key comes from an environment variable and is never committed or logged: `GEMINI_API_KEY`. `MODEL_PROVIDER`, `MODEL_NAME`, `MODEL_BASE_URL` and `MODEL_TIMEOUT_MS` select the model.
+- Symptoms are never stored or logged, and `triage_logs` never holds a user ID.
+- Local use and demonstration only: no key on the public deployment.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.
 - Tests never call the provider: they pass in a fake client.

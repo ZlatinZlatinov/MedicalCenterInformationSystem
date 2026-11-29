@@ -68,6 +68,11 @@ A comprehensive full-stack web application for managing medical center operation
   - View and manage appointments
   - Profile management
 
+- **Symptom Assistant**
+  - Suggests a specialist from a description of symptoms (not a diagnosis)
+  - Uses an AI model when one is configured, keyword rules otherwise
+  - Emergency descriptions show 112 and are not sent to the model
+
 - **Email Notifications**
   - Email verification on registration
   - Appointment confirmation emails
@@ -256,6 +261,25 @@ SMTP_SENDER=your_email@gmail.com
 
 > **Note**: For Gmail, you'll need to generate an App Password. For other email providers, adjust the SMTP settings accordingly.
 
+#### AI model (optional)
+The symptom assistant works without a model by using keyword rules. Use a hosted model only locally and with demo data.
+
+```env
+MODEL_PROVIDER=gemini
+GEMINI_API_KEY=your_api_key
+MODEL_NAME=gemini-3.5-flash-lite
+MODEL_TIMEOUT_MS=5000
+```
+
+To use a local model through Ollama (for example MedGemma) instead:
+
+```env
+MODEL_PROVIDER=ollama
+MODEL_NAME=name_shown_by_ollama_list
+MODEL_BASE_URL=http://localhost:11434
+MODEL_TIMEOUT_MS=30000
+```
+
 ## Database Setup
 
 1. **Create MySQL Database**
@@ -332,6 +356,9 @@ SMTP_SENDER=your_email@gmail.com
 - `PUT /api/appointments/:id` - Update appointment
 - `DELETE /api/appointments/:id` - Cancel appointment
 - `GET /api/appointments/available-slots` - Get available time slots
+
+### Symptom Assistant (`/api/triage`)
+- `POST /api/triage` - Suggest a specialty for `{ "symptoms": "..." }` (login required)
 
 ### Admin Endpoints (`/api/admin`)
 - `GET /api/admin/staff` - Get all staff members

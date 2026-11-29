@@ -26,10 +26,15 @@ Medical Center Information System
 <!-- Which model, which modality, and what it does for a user.
      Name three things or the check fails: the input it receives, the output it produces,
      and what happens when the model is slow, rate-limited or wrong. -->
-- Model:
-- Input:
-- Output:
-- When it fails:
+- Model: Google Gemini API, gemini-3.5-flash-lite, text only. Chosen because it is fast, returns JSON that follows a schema, and needs no extra library. The provider is behind one file (server/src/integrations/modelClient.js), so a local model through Ollama (for example MedGemma) can replace it with environment variables.
+- Use: local use and demonstration with demo data only. The public deployment has no key and uses the fallback.
+- Input: a description of symptoms written by a logged-in user, 10 to 500 characters.
+- Output: one specialty that exists in the Specialties table, or none, and one short sentence of explanation. It is labelled as an automatic suggestion, not a diagnosis.
+- Checks: the specialty must match a database row; an explanation that is not text, is over 300 characters, or contains links or HTML is replaced with a template sentence.
+- When it fails: no key, timeout (5 seconds by default), rate limit (429 or over 5 calls per user per minute), provider error or invalid output all lead to a keyword fallback, and the user is told. If no keyword matches, no specialty is suggested and the user is offered all doctors.
+- Emergency: fixed rules run before the model. A match shows 112 and the model is not called.
+- Data that leaves the app: the symptom text with emails, phone numbers and EGNs removed, and the list of specialties. No name, email, user ID or record from the database. Names written in the text cannot be recognised, so the page asks users not to enter them. With a local model nothing leaves the machine.
+- Data that is kept: one row in triage_logs with source, specialty, fallback reason, model, duration and time. Never the symptoms or the user ID, and the symptoms are never written to a log.
 
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
@@ -77,14 +82,19 @@ Route guards in `server/src/middlewares/guard.js` remain only as an early first 
     success message while isVerified becomes true in the Users table.
 - [AC-7] An authenticated user who invokes the MCP tool get_doctors_list receives a JSON array of all active doctors matching the database
     records without hitting the HTTP layer.
-- [AC-8] A patient who submits a prompt to the AI health assistant feature with a symptom description receives a categorized triage
-    recommendation, and the interaction log is recorded in the session database.
+- [AC-8] A patient who submits a symptom description to the symptom assistant receives a suggested specialty that exists in the Specialties table, and one row without symptoms or user ID is added to triage_logs.
 
 ### Slice 1: sign-in and doctors list
 - [AC-9] A visitor who opens /doctors/:id and tries to book an appointment without signing in is promted a message to login.
 - [AC-10] After signing in with a seeded patient account, /doctors shows the seeded doctors, each with their name, specialty, department,
     and profile picture.
 - [AC-11] Deleting one doctor row in the database and reloading /doctors removes that doctor card from the screen.
+
+### Slice 2: symptom assistant
+- [AC-12] A patient who uses the symptom assistant while the model has no key, times out or answers 429 sees a suggestion labelled as keyword matching, and triage_logs stores the fallback reason.
+- [AC-13] A patient never sees a specialty that is not in the Specialties table, even when the model returns one.
+- [AC-14] A guest who calls POST /api/triage gets 401, and the model is not called.
+- [AC-15] A patient who describes an emergency, for example chest pain, sees a message to call 112, and the model is not called.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
