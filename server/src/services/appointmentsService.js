@@ -1,7 +1,7 @@
 const Appointments = require('../models/Appointment');
 const DoctorSchedule = require('../models/DoctorSchedule');
 const { sequelize } = require('../config/db');
-const { Transaction, Op } = require('sequelize');
+const { Transaction, Op, UniqueConstraintError } = require('sequelize');
 const Doctor = require('../models/Doctor');
 const User = require('../models/User');
 const { getDayOfWeek, nowInClinic } = require('../utils/clinicTime');
@@ -146,7 +146,7 @@ async function bookAppointment(appointmentData) {
         });
 
         if (conflictingAppointment) {
-            throw conflict('This time slot is already booked');
+            throw conflict('Time slot is already booked');
         }
 
         // 4. Check patient doesn't have overlapping appointment
@@ -180,6 +180,13 @@ async function bookAppointment(appointmentData) {
         }, { transaction: t });
 
         return appointment;
+    }).catch((error) => {
+        // Another patient took the slot between the check and the insert
+        if (error instanceof UniqueConstraintError) {
+            throw conflict('Time slot is already booked');
+        }
+
+        throw error;
     });
 
     return result;
