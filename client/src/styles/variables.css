@@ -10,6 +10,13 @@
     --border-width: 0.5px;
     --primary-green: #00d062;
     --border-color: #e1e7ef;
+    --primary-blue-dark: #1d5fd1;
+    --input-border-color: #6b7280;
+    --info-background: #e8f1ff;
+    --warning-background: #fff4e0;
+    --warning-text: #7a4100;
+    --danger-background: #fdecec;
+    --danger-text: #a61b1b;
 
     /*CALENDAR*/
     --primary-bg-color: #2c3542;

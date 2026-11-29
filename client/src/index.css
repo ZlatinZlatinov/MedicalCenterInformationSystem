@@ -11,6 +11,7 @@
 @import url('./styles/aboutPage.css');
 @import url('./styles/contactPage.css');
 @import url('./styles/pageNotFound.css');
+@import url('./styles/symptomAssistant.css');
 @import url('./styles/footer.css');
 
 * {
