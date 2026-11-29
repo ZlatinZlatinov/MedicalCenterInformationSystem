@@ -51,6 +51,14 @@ Medical Center Information System
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
      plus one place where your own code does not match this layering. -->
+Cancelling an appointment: `PATCH /api/appointments/:id/cancel` → `server/src/middlewares/session.js` (JWT → `req.user`)
+→ `server/src/controllers/appointmentsController.js` (reads the request, maps the error's `statusCode` to the response)
+→ `server/src/services/appointmentsService.js#cancelAppointment(appointmentId, actor, reason)` (rules: owner, the appointment's doctor or admin, else 403)
+→ `server/src/models/Appointment.js` (Sequelize) → MySQL.
+
+Authorization lives in the service layer: every protected service function receives the authenticated `actor`
+and checks it with helpers from `server/src/services/authorization.js`, so the MCP server gets the same rules as HTTP.
+Route guards in `server/src/middlewares/guard.js` remain only as an early first line.
 
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
