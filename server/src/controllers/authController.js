@@ -1,5 +1,5 @@
 const authController = require('express').Router();
-const { body, header, validationResult } = require('express-validator');
+const { body, header } = require('express-validator');
 
 const { sendVerificationEmail } = require('../config/mail');
 const { loginUser, loginWithGoogle, logOutUser } = require('../services/authService');
@@ -7,23 +7,21 @@ const { createVerificationToken, getTokenRecord } = require('../services/tokenSe
 const { createUser, findUserByEmail } = require('../services/userServices');
 const { errorParser } = require('../utils/errorParser');
 const { hasUser, isGuest } = require('../middlewares/guard');
+const { validate } = require('../middlewares/validate');
 
 authController.post('/login', isGuest(),
-    body('email').trim().notEmpty().escape().bail().isEmail()
-        .withMessage("Please enter valid email addres!"),
-    body('password').trim().notEmpty().escape().bail().isLength({ min: 6 })
-        .withMessage("Password should be atleast 6 characters long!"),
+    body('email').isString().withMessage("Please enter valid email address!").bail()
+        .trim().escape().isEmail()
+        .withMessage("Please enter valid email address!"),
+    body('password').isString().withMessage("Password is required!").bail()
+        .trim().escape().isLength({ min: 6 })
+        .withMessage("Password should be at least 6 characters long!"),
+    validate,
     async (req, res) => {
         const email = req.body.email;
         const password = req.body.password;
 
         try {
-            const errors = validationResult(req);
-
-            if (!errors.isEmpty()) {
-                return res.status(400).json(errors.array());
-            }
-
             const payload = await loginUser(email, password);
             res.json(payload);
         } catch (error) {
@@ -35,15 +33,11 @@ authController.post('/login', isGuest(),
     });
 
 authController.post('/google', isGuest(),
-    body('idToken').trim().notEmpty().withMessage('Google ID token is required!'),
+    body('idToken').isString().withMessage('Google ID token is required!').bail()
+        .trim().notEmpty().withMessage('Google ID token is required!'),
+    validate,
     async (req, res) => {
         try {
-            const errors = validationResult(req);
-
-            if (!errors.isEmpty()) {
-                return res.status(400).json(errors.array());
-            }
-
             const payload = await loginWithGoogle(req.body.idToken);
             res.json(payload);
         } catch (error) {
@@ -56,34 +50,31 @@ authController.post('/google', isGuest(),
     });
 
 authController.post('/register', isGuest(),
-    body('username').trim().notEmpty().escape().bail().isLength({ min: 5 })
-        .withMessage("Username is required!"),
-    body('email').trim().notEmpty().escape().bail().isEmail()
-        .withMessage("Please enter valid email addres!"),
-    body('phoneNumber').trim().notEmpty().escape().bail().isLength({min: 10, max: 13}).isMobilePhone('bg-BG')
-        .withMessage("Please enter valid phone nubmer!"),
-    body('password').trim().notEmpty().escape().bail().isLength({ min: 6 })
-        .withMessage("Password should be atleast 6 characters long!"),
-    body("confirmPassword").trim().notEmpty().escape().bail().isLength({ min: 6 })
-        .withMessage("Confirm password should be atleast 6 characters long!"),
+    body('username').isString().withMessage("Username is required!").bail()
+        .trim().escape().isLength({ min: 5, max: 255 })
+        .withMessage("Username should be between 5 and 255 characters long!"),
+    body('email').isString().withMessage("Please enter valid email address!").bail()
+        .trim().escape().isEmail()
+        .withMessage("Please enter valid email address!"),
+    body('phoneNumber').isString().withMessage("Please enter valid phone number!").bail()
+        .trim().escape().isLength({ min: 10, max: 13 })
+        .withMessage("Please enter valid phone number!").bail()
+        .isMobilePhone('bg-BG')
+        .withMessage("Please enter valid phone number!"),
+    body('password').isString().withMessage("Password is required!").bail()
+        .trim().escape().isLength({ min: 6 })
+        .withMessage("Password should be at least 6 characters long!"),
+    body('confirmPassword').isString().withMessage("Confirm password is required!").bail()
+        .trim().escape().custom((value, { req }) => value === req.body.password)
+        .withMessage("Password and confirm password fields should be equal!"),
+    validate,
     async (req, res) => {
         const username = req.body.username;
         const email = req.body.email;
         const phoneNumber = req.body.phoneNumber;
         const password = req.body.password;
-        const confirmPassword = req.body.confirmPassword;
 
         try {
-            const errors = validationResult(req);
-
-            if (!errors.isEmpty()) {
-                return res.status(400).json(errors.array());
-            }
-
-            if (password !== confirmPassword) {
-                return res.status(403).json({ message: "Password and confirm password fields should be equal!" });
-            }
-
             const isExisting = await findUserByEmail(email);
 
             if (isExisting) {
@@ -108,16 +99,11 @@ authController.post('/register', isGuest(),
 authController.get('/logout', hasUser(),
     header('Authorization').trim().notEmpty().bail()
         .withMessage("Authorization header is required!"),
+    validate,
     async (req, res) => {
         const token = req.token;
         
         try {
-            const errors = validationResult(req);
-
-            if (!errors.isEmpty()) {
-                return res.status(400).json(errors.array());
-            }
-
             await logOutUser(token);
             res.status(204).json({ message: "User logged out." });
         } catch (error) {
@@ -128,17 +114,21 @@ authController.get('/logout', hasUser(),
     });
 
 authController.post('/verify-email',
-    body("verificationToken").trim().notEmpty().escape()
+    // 32 random bytes in hex, see EmailToken
+    body('verificationToken').isString().withMessage("Invalid verification token!").bail()
+        .trim().isHexadecimal().withMessage("Invalid verification token!").bail()
+        .isLength({ min: 64, max: 64 })
         .withMessage("Invalid verification token!"),
+    validate,
     async (req, res) => {
         try {
             const token = req.body.verificationToken;
 
-            if (!token) {
+            const tokenRecord = await getTokenRecord(token);
+
+            if (!tokenRecord?.User) {
                 return res.status(400).json({ message: "Invalid token!" });
             }
-
-            const tokenRecord = await getTokenRecord(token);
 
             if (tokenRecord.expiresAt < new Date()) {
                 await tokenRecord.destroy();
