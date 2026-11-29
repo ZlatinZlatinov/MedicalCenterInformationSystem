@@ -1,15 +1,24 @@
 const DoctorSchedule = require('../models/DoctorSchedule');
-const Doctor = require('../models/Doctor');
+const { requireRole, getDoctorForUser } = require('./authorization');
+const { forbidden } = require('../utils/errors');
 
 async function createSchedule(scheduleData) {
     return DoctorSchedule.create(scheduleData);
 }
 
-async function createScheduleForAllDays(weekDays, duration, isFree, price, userId) {
-    const doctorDetails = await Doctor.findOne({
-        where: { userId },
-        attributes: ['id', 'userId']
-    })
+async function createScheduleForAllDays(actor, weekDays, duration, isFree, price) {
+    requireRole(actor, 'doctor');
+
+    // A doctor may only create a schedule for their own, approved doctor profile
+    const doctorDetails = await getDoctorForUser(actor.id);
+
+    if (!doctorDetails) {
+        throw forbidden('Only registered doctors can create a schedule');
+    }
+
+    if (!doctorDetails.isActive) {
+        throw forbidden('Your doctor profile has not been approved yet');
+    }
 
     const doctorId = doctorDetails.id;
 
