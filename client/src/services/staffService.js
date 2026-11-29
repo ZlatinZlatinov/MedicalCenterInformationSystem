@@ -8,5 +8,10 @@ export async function getStaffByFilters(accessToken, filter) {
     });
 
     const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data?.message || "Failed to fetch staff");
+    }
+
     return data;
 }
