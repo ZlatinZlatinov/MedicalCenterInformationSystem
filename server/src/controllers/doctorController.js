@@ -4,7 +4,7 @@ const { body, validationResult, param, header, query } = require('express-valida
 const { isDoctor, hasUser, isAdmin } = require('../middlewares/guard');
 const { createScheduleForAllDays } = require('../services/doctorSchedule');
 const { getDoctorById, getDoctorsByFilters, createDoctor, approveDoctor, declineDoctor } = require('../services/doctorService');
-const { errorParser } = require('../utils/errorParser');
+const { errorParser, getStatusCode } = require('../utils/errorParser');
 const { upload, handleMulterError, resolveProfilePictureUrl } = require('../config/fileStorage');
 const { getAvailableSlots } = require('../services/appointmentsService');
 
@@ -20,7 +20,6 @@ doctorController.post('/schedule', isDoctor(),
         .withMessage("Enter valid price number between 0 and 500!"),
     async (req, res) => {
         const { weekDays, duration, isFree, price } = req.body;
-        const userId = req.user.id;
 
         try {
             const errors = validationResult(req);
@@ -29,12 +28,12 @@ doctorController.post('/schedule', isDoctor(),
                 return res.status(400).json(errors.array());
             }
 
-            const payload = await createScheduleForAllDays(weekDays, duration, isFree, price, userId);
+            const payload = await createScheduleForAllDays(req.user, weekDays, duration, isFree, price);
             res.json(payload);
         } catch (error) {
             const message = errorParser(error);
             console.log("Oops, something went wrong: ", message);
-            res.status(400).json({ message });
+            res.status(getStatusCode(error, 400)).json({ message });
         }
     });
 
@@ -153,12 +152,12 @@ doctorController.patch('/:doctorId/approve', isAdmin(), async (req, res) => {
     const doctorId = req.params.doctorId;
 
     try {
-        const payload = await approveDoctor(doctorId);
+        const payload = await approveDoctor(req.user, doctorId);
         res.json(payload);
     } catch (error) {
         console.error(error);
         const message = errorParser(error);
-        res.status(400).json({ message });
+        res.status(getStatusCode(error, 400)).json({ message });
     }
 }); 
 
@@ -166,12 +165,12 @@ doctorController.patch('/:doctorId/decline', isAdmin(), async (req, res) => {
     const doctorId = req.params.doctorId;
 
     try {
-        const payload = await declineDoctor(doctorId);
+        const payload = await declineDoctor(req.user, doctorId);
         res.json(payload);
     } catch (error) {
         console.error(error);
         const message = errorParser(error);
-        res.status(400).json({ message });
+        res.status(getStatusCode(error, 400)).json({ message });
     }
 });
 
