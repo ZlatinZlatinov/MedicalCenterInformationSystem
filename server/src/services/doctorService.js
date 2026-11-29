@@ -89,7 +89,9 @@ async function getDoctorsByFilters(filters = {}) {
     }
     includes.push(specialtyInclude);
 
+    // Public list: doctors waiting for approval or declined are not shown
     const doctors = await Doctor.findAll({
+        where: { isActive: true },
         include: includes,
         attributes: ['id', 'profilePicture', 'experience']
     });
