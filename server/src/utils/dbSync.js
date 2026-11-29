@@ -9,6 +9,7 @@ const DoctorSchedule = require('../models/DoctorSchedule');
 const Appointments = require('../models/Appointment');
 const Nurse = require('../models/Nurse');
 const Document = require('../models/Document');
+const TriageLog = require('../models/TriageLog');
 
 async function syncDatabase(force = flase) {
     try {
