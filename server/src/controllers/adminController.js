@@ -1,12 +1,11 @@
 const { getPendingUsers } = require('../services/adminService');
-const { errorParser } = require('../utils/errorParser');
+const { errorParser, getStatusCode } = require('../utils/errorParser');
 
 const adminController = require('express').Router();
 
 adminController.get('/staff', async (req, res) => {
     const { filter } = req.query;
     
-    //TODO: Make sure user id coresponds to the actual user
     let payload = [];
 
     try {
@@ -15,7 +14,7 @@ adminController.get('/staff', async (req, res) => {
             case 'doctors':
             case 'declined':
             case 'approved':
-                payload = await getPendingUsers(filter);
+                payload = await getPendingUsers(req.user, filter);
                 break;
             case 'nurses': break;
             default: break;
@@ -25,7 +24,7 @@ adminController.get('/staff', async (req, res) => {
     } catch (error) {
         console.error(error);
         const message = errorParser(error);
-        res.json({ message });
+        res.status(getStatusCode(error)).json({ message });
     }
 });
 
