@@ -13,6 +13,7 @@ A comprehensive full-stack web application for managing medical center operation
 - [Database Setup](#database-setup)
 - [Running the Application](#running-the-application)
 - [API Endpoints](#api-endpoints)
+- [MCP Server](#mcp-server)
 - [Database Models](#database-models)
 - [Authentication & Authorization](#authentication--authorization)
 - [Role Permissions](#role-permissions)
@@ -136,6 +137,15 @@ MedicalCenterInformationSystem/
 │   │   └── styles/        # CSS stylesheets
 │   ├── package.json
 │   └── vite.config.js
+│
+├── mcp-server/            # MCP server over the service layer
+│   ├── server.js          # stdio
+│   ├── protocol.js        # JSON-RPC
+│   ├── actor.js           # Session token -> user
+│   ├── tools.js           # The tools
+│   ├── validateArgs.js    # Argument checks
+│   └── env.js             # Process setup
+├── package.json           # Root scripts: start, test, mcp
 │
 └── server/                # Node.js backend application
     ├── src/
@@ -367,6 +377,31 @@ MODEL_TIMEOUT_MS=30000
 - `DELETE /api/admin/staff/:id` - Remove staff member
 
 > **Note**: Admin endpoints require admin role authentication.
+
+## MCP Server
+
+`mcp-server/` lets an AI assistant use the application as one signed-in user. It speaks JSON-RPC over stdio and calls the same services as the HTTP API.
+
+| Tool | What it does |
+| --- | --- |
+| `list_doctors` | Lists the active doctors |
+| `check_available_slots` | Shows a doctor's free slots on a date |
+| `list_my_appointments` | Lists the user's upcoming appointments |
+| `book_appointment` | Books a slot for the user |
+| `cancel_appointment` | Cancels an appointment |
+
+1. Start the backend and sign in as a seeded patient (an administrator's token is refused):
+   ```bash
+   curl -s -X POST http://localhost:3033/api/auth/login -H 'Content-Type: application/json' \
+     -d '{"email":"patient@example.com","password":"your_password"}'
+   ```
+2. Put the returned `accessToken` in the environment. It expires after 4 hours.
+   ```bash
+   export MCP_TOKEN=the_access_token
+   ```
+3. Start an MCP client from the project folder. Gemini CLI reads `.gemini/settings.json`; other clients should run `node mcp-server/server.js`. To start it by hand: `npm run --silent mcp`.
+
+Tool results reach the model of the MCP client, so use demo data only.
 
 ## Database Models
 

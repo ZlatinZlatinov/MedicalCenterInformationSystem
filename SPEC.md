@@ -48,7 +48,17 @@ Medical Center Information System
      A description shorter than 20 characters is not a description. -->
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
-|  |  |  |
+| list_doctors | Lists the active doctors with ID, specialties, department and experience; optional filter by exact department or specialty (`doctorService.getDoctorsByFilters`) | Any signed-in user except an administrator |
+| check_available_slots | Shows the free time slots of one doctor on one date, with duration and price (`appointmentsService.getAvailableSlots`) | Any signed-in user except an administrator |
+| list_my_appointments | Lists the upcoming appointments the user has as a patient, optionally by status (`appointmentsService.getAppointmentsForPatient`) | The user of the token, only their own appointments |
+| book_appointment | Books a free slot with a doctor for the user of the token (`appointmentsService.bookAppointment`) | The user of the token, only for themselves; never an administrator |
+| cancel_appointment | Cancels an upcoming appointment by its ID (`appointmentsService.cancelAppointment`) | The patient of the appointment or its doctor; never an administrator |
+
+- Transport: JSON-RPC over stdio, with the hand-written protocol loop of Exercise 1 and no SDK (`mcp-server/`).
+- User: the server acts as one user, through an ordinary session token in MCP_TOKEN that is checked on every call. Administrator tokens are refused. No tool takes a user ID.
+- Not exposed on purpose: administration, documents, profiles, schedules, and the symptom assistant, because symptoms would reach the client's model.
+- Data that leaves the app: tool results reach the model of the MCP client (for example Gemini or Claude): names of doctors, free slots, and the user's own appointments. No email, phone number or medical record. Use only a seeded patient with demo data.
+- Known limits: logging out is remembered in the memory of the HTTP process, so a token works in the MCP server until it expires (4 hours). A changed role is seen after a new sign-in, as over HTTP.
 
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
@@ -60,6 +70,10 @@ Cancelling an appointment: `PATCH /api/appointments/:id/cancel` → `server/src/
 → `server/src/controllers/appointmentsController.js` (reads the request, maps the error's `statusCode` to the response)
 → `server/src/services/appointmentsService.js#cancelAppointment(appointmentId, actor, reason)` (rules: owner, the appointment's doctor or admin, else 403)
 → `server/src/models/Appointment.js` (Sequelize) → MySQL.
+
+The same service through the other door: MCP `cancel_appointment` → `mcp-server/server.js` (stdio) → `mcp-server/protocol.js`
+(JSON-RPC) → `mcp-server/actor.js` (MCP_TOKEN → actor) → `mcp-server/tools.js` (checks the arguments' shape with `validateArgs.js`, shapes the result)
+→ `appointmentsService.js#cancelAppointment` → the same model and database. `server/test/mcpLayers.test.js` fails if the MCP server requires anything below the services.
 
 Authorization lives in the service layer: every protected service function receives the authenticated `actor`
 and checks it with helpers from `server/src/services/authorization.js`, so the MCP server gets the same rules as HTTP.
@@ -80,8 +94,7 @@ Route guards in `server/src/middlewares/guard.js` remain only as an early first 
     schedule view, and corresponding records are created in the DoctorSchedules table. 
 - [AC-6] A user who registers with email and password receives a verification token, and upon clicking the verification link sees a
     success message while isVerified becomes true in the Users table.
-- [AC-7] An authenticated user who invokes the MCP tool get_doctors_list receives a JSON array of all active doctors matching the database
-    records without hitting the HTTP layer.
+- [AC-7] An authenticated user who invokes the MCP tool list_doctors receives a JSON array of all active doctors matching the database records without hitting the HTTP layer.
 - [AC-8] A patient who submits a symptom description to the symptom assistant receives a suggested specialty that exists in the Specialties table, and one row without symptoms or user ID is added to triage_logs.
 
 ### Slice 1: sign-in and doctors list
@@ -95,6 +108,14 @@ Route guards in `server/src/middlewares/guard.js` remain only as an early first 
 - [AC-13] A patient never sees a specialty that is not in the Specialties table, even when the model returns one.
 - [AC-14] A guest who calls POST /api/triage gets 401, and the model is not called.
 - [AC-15] A patient who describes an emergency, for example chest pain, sees a message to call 112, and the model is not called.
+
+### Slice 3: MCP server and booking rules
+- [AC-16] A patient who calls book_appointment for a reserved slot gets an error result with "Time slot is already booked", and no row is added to appointments.
+- [AC-17] A patient who calls cancel_appointment for another patient's appointment gets an error result, and its status does not change.
+- [AC-18] A tool call with a missing, invalid, expired or admin MCP_TOKEN gets an error result, and no service function runs.
+- [AC-19] A patient who books a past time, a time that is not a slot, or an inactive doctor is refused with 400 or 404 over HTTP and gets an error result over MCP, and no row is added.
+- [AC-20] An MCP client that sends any message, including invalid JSON, sees only JSON-RPC lines on stdout, and the server keeps running.
+- [AC-21] A patient who calls list_my_appointments sees only their own upcoming appointments.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
