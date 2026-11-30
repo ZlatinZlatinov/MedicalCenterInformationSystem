@@ -1,31 +1,68 @@
+/* The only file with raw colours, spacing, font sizes, radii and shadows.
+   client/test/tokens.test.js checks this, and the contrast of the pairs used for text.
+   The brand colours (blue, orange, green, grey text) are a design decision of the author. */
 :root {
+    /* COLOURS */
     --primary-white: #ffffff;
+    --primary-background-white: #fcfdff;
     --primary-blue: #3c83f6;
+    --primary-blue-dark: #1d5fd1;
     --primary-orange: #f97015;
+    --primary-green: #00d062;
     --primary-text-color: #7a7e97;
     --secondary-text-color: #343a40;
-    --primary-background-white: #fcfdff;
-    --border-radius: 12px;
-    --primary-border: solid #e1e7ef;
-    --border-width: 0.5px;
-    --primary-green: #00d062;
+    --heading-color: #16181d;
     --border-color: #e1e7ef;
-    --primary-blue-dark: #1d5fd1;
     --input-border-color: #6b7280;
+    --surface-muted: #f1f4f9;
     --info-background: #e8f1ff;
+    --success-background: #e7f6ec;
+    --success-text: #14602f;
     --warning-background: #fff4e0;
     --warning-text: #7a4100;
     --danger-background: #fdecec;
     --danger-text: #a61b1b;
+    --backdrop: rgba(22, 24, 29, 0.6);
 
-    /*CALENDAR*/
-    --primary-bg-color: #2c3542;
-    --calendar-bg-color: #1e242d;
-    --calendar-border-color: #0f1319;
-    --calendar-buttons-color: #cd7f1a;
-    --weekdays-color: #78879e;
-    --days-color: #ddd;
-    --current-day-color: #ef9011;
-    --event-bg-color: #00a3ff;
-    --popup-bg-color: #161b22;
+    /* SPACING */
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+    --space-lg: 1.5rem;
+    --space-xl: 2rem;
+    --space-2xl: 3rem;
+    --space-3xl: 4rem;
+    --space-section: clamp(2rem, 6vw, 4.5rem);
+    --space-page: clamp(1rem, 3vw, 7.5rem);
+
+    /* TYPE: --font-md is the smallest size for body text */
+    --font-xs: 0.75rem;
+    --font-sm: 0.875rem;
+    --font-md: 1rem;
+    --font-lg: 1.25rem;
+    --font-xl: 1.5rem;
+    --font-2xl: 2rem;
+    --font-3xl: 2.5rem;
+    --font-title: clamp(1.625rem, 3vw, 2.25rem);
+    --font-hero: clamp(1.875rem, 5vw, 3.25rem);
+    --font-display: clamp(4.5rem, 16vw, 10rem);
+
+    /* RADII AND BORDERS */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-full: 999px;
+    --border: 1px solid var(--border-color);
+    --border-input: 1px solid var(--input-border-color);
+
+    /* SHADOWS */
+    --shadow-sm: 0 4px 12px rgba(22, 24, 29, 0.12);
+    --shadow-md: 0 10px 30px rgba(22, 24, 29, 0.15);
+
+    /* CONTROLS: the two colours keep the focus visible on white and on blue */
+    --control-height: 44px;
+    --focus-outline: 3px solid var(--primary-blue);
+    --focus-halo: 0 0 0 6px var(--primary-white);
 }
+
+/* Breakpoints cannot be variables. Use only these: 640px, 900px, 1200px. */

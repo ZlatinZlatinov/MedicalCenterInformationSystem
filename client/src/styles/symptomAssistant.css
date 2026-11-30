@@ -1,25 +1,16 @@
 #symptom-assistant {
     width: 100%;
-    max-width: 60rem;
+    max-width: 45rem;
     margin: 0 auto;
-    padding: 2.5rem 0;
+    padding: var(--space-xl) 0;
     color: var(--secondary-text-color);
-    font-size: 1.3rem;
+    font-size: var(--font-md);
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
 
 #symptom-assistant h2 {
-    font-size: 2.4rem;
-}
-
-#symptom-assistant h3 {
-    font-size: 1.8rem;
-}
-
-#symptom-assistant :focus-visible {
-    outline: 3px solid var(--primary-blue-dark);
-    outline-offset: 2px;
+    font-size: var(--font-lg);
 }
 
 #symptom-assistant svg {
@@ -28,7 +19,7 @@
 
 .triage-header {
     text-align: center;
-    margin-bottom: 2rem;
+    margin-bottom: var(--space-lg);
 }
 
 .triage-note,
@@ -37,9 +28,9 @@
 .triage-fallback {
     display: flex;
     align-items: flex-start;
-    gap: 1rem;
-    padding: 1rem 1.5rem;
-    border-radius: var(--border-radius);
+    gap: var(--space-md);
+    padding: var(--space-md) var(--space-md);
+    border-radius: var(--radius-lg);
 }
 
 .triage-note,
@@ -58,19 +49,19 @@
 }
 
 .triage-form {
-    margin-top: 2rem;
+    margin-top: var(--space-lg);
 }
 
 .triage-form label {
     font-weight: bold;
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-sm);
 }
 
 .triage-form textarea {
     width: 100%;
-    padding: 1rem;
+    padding: var(--space-md);
     border: 1px solid var(--input-border-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     color: inherit;
     font-size: inherit;
     line-height: inherit;
@@ -78,18 +69,18 @@
 }
 
 .triage-help {
-    margin: 0.5rem 0 1.5rem;
-    font-size: 1.1rem;
+    margin: var(--space-sm) 0 var(--space-md);
+    font-size: var(--font-md);
 }
 
 .triage-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    padding: 0.5rem 2rem;
+    min-height: var(--control-height);
+    padding: var(--space-sm) var(--space-lg);
     border: none;
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     background-color: var(--primary-blue-dark);
     color: var(--primary-white);
     font-size: inherit;
@@ -111,8 +102,8 @@
 }
 
 .triage-output {
-    min-height: 12rem;
-    margin-top: 2rem;
+    min-height: 9rem;
+    margin-top: var(--space-lg);
 }
 
 .triage-result,
@@ -120,10 +111,10 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 1rem;
-    padding: 2rem;
+    gap: var(--space-md);
+    padding: var(--space-lg);
     border: 1px solid var(--border-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
 }
 
 .triage-emergency {
@@ -132,10 +123,10 @@
     color: var(--danger-text);
 }
 
-.triage-emergency h3 {
+.triage-emergency h2 {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: var(--space-md);
 }
 
 .triage-label {

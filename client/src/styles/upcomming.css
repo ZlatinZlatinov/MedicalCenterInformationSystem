@@ -1,87 +1,128 @@
 .management-section {
-    padding-top: 2rem;
-} 
+    padding-top: var(--space-lg);
+}
 
 .management-options {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 2rem;
-    gap: 1rem;
-} 
-
-.management-options h2 {
-    font-size: 1.8rem;
-} 
+    align-items: flex-end;
+    margin-bottom: var(--space-lg);
+    gap: var(--space-md);
+}
 
 .management-options select {
-    padding: 0rem 2rem;
-    border: var(--primary-border);
-    border-width: var(--border-width);
-    border-radius: var(--border-radius);
-    font-size: 1.3rem;
+    min-width: 12rem;
+    padding: 0 var(--space-md);
+    border: var(--border-input);
+    border-radius: var(--radius-lg);
 }
 
-.management-table-header ul {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    font-size: 1.3rem;
-    font-weight: bold;
-    color: var(--primary-text-color);
-    margin-bottom: 1rem;
-} 
-
-.management-table-content {
-    display: flex;
-    flex-direction: column;
-} 
-
-.management-card {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    border-top: var(--primary-border);
-    border-width: var(--border-width);
-    padding: 1rem 0rem;
-    font-size: 1.2rem;
-} 
-
-.management-card .management-card-actions {
-    display: flex;
-    gap: 1rem;
-} 
-
-.management-card-actions button {
+.data-table {
     width: 100%;
-    border: var(--primary-border);
-    border-width: var(--border-width);
-    border-radius: var(--border-radius);
-    padding: 0.5rem 0rem;
+    border-collapse: collapse;
+    text-align: left;
 }
 
+.data-table th {
+    padding: var(--space-sm);
+    color: var(--primary-text-color);
+}
+
+.data-table td {
+    padding: var(--space-md) var(--space-sm);
+    border-top: var(--border);
+    vertical-align: middle;
+}
+
+.table-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+}
+
+.table-btn {
+    padding: var(--space-sm) var(--space-md);
+    border: var(--border-input);
+    border-radius: var(--radius-lg);
+    background-color: var(--primary-white);
+}
+
+.table-btn:hover {
+    background-color: var(--surface-muted);
+}
+
+.status {
+    display: inline-block;
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-full);
+    background-color: var(--info-background);
+    color: var(--heading-color);
+    font-size: var(--font-sm);
+}
+
+.status::first-letter {
+    text-transform: uppercase;
+}
+
+.status-confirmed,
+.status-completed {
+    background-color: var(--success-background);
+    color: var(--success-text);
+}
+
+.status-cancelled {
+    background-color: var(--danger-background);
+    color: var(--danger-text);
+}
+
+/* On a phone every row is a card and every cell shows its heading */
 @media (max-width: 900px) {
-    .management-table-header {
-        display: none;
+    .data-table,
+    .data-table tbody,
+    .data-table tr,
+    .data-table td {
+        display: block;
     }
 
-    .management-card {
-        grid-template-columns: repeat(2, 1fr);
-        row-gap: 0.6rem;
+    /* Hidden from the eye, not from a screen reader */
+    .data-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .data-table tr {
+        margin-bottom: var(--space-md);
+        padding: var(--space-sm) var(--space-md);
+        border: var(--border);
+        border-radius: var(--radius-lg);
+    }
+
+    .data-table td {
+        display: grid;
+        grid-template-columns: 8rem 1fr;
+        gap: var(--space-sm);
+        padding: var(--space-sm) 0;
+        border-top: none;
+    }
+
+    .data-table td::before {
+        content: attr(data-label);
+        font-weight: bold;
+        color: var(--primary-text-color);
+    }
+
+    .table-btn {
+        width: 100%;
     }
 }
 
 @media (max-width: 640px) {
-    .management-options {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .management-card {
+    .data-table td {
         grid-template-columns: 1fr;
-        gap: 0.8rem;
-        padding: 1rem 0.5rem;
-    }
-
-    .management-card-actions {
-        width: 100%;
+        gap: var(--space-xs);
     }
 }
