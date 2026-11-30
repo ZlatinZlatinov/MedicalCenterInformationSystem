@@ -10,13 +10,14 @@ MediCare is a comprehensive medical center information system that manages appoi
 <!-- How to install, run, test. Keep these exact and working. -->
 - Install: npm install, in `client/` and in `server/` (the root has only scripts)
 - Run: npm start
-- Test: npm test
+- Test: npm test (server and client, no browser); npm run test:e2e (Playwright and axe; the API is mocked in `client/e2e/app.js`)
 - Coverage: npm run coverage (not set up yet: phase 8)
 - MCP server: npm run --silent mcp
 
 ## Conventions
 <!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
 Code lives in `client/` for the React frontend, `server/` for the Express backend and `mcp-server/` for the MCP server. Business rules live in the service layer (`server/src/services/`).
+Client: raw colours and sizes only in `client/src/styles/variables.css`; requests only through `client/src/services/http.js`; shared states, toasts and dialogs in `client/src/Components/Common/`. Target: WCAG 2.2 AA.
 
 ## Layers
 <!-- Fill in the file or folder for each layer. -->
