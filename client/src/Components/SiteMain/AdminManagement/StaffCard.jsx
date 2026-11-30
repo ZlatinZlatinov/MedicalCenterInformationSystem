@@ -1,49 +1,73 @@
-import { approveDoctor, declineDoctor } from "../../../services/doctorService";
+import { useState } from 'react';
+import { approveDoctor, declineDoctor } from '../../../services/doctorService';
+import { useToast } from '../../../Hooks/useToast';
+import { closeAndFocusTitle } from '../../../utils/focus';
+import ConfirmDialog from '../../Common/ConfirmDialog';
+import { DataCell } from '../../Common/DataTable';
 
-function StaffCard({ username, type, email, specialization, accessToken, doctorId, onChanged }) {
-    async function handleApprove() {
-        try {
-            const data = await approveDoctor(accessToken, doctorId);
-            onChanged();
-            alert("Doctor approved successfully!");
-            console.log(data);
-        } catch (error) {
-            console.error(error);
-            alert(`Doctor approval failed! ${error.message}`);
+function StaffCard({ person, filter, accessToken, onChanged }) {
+    const { showSuccess, showError } = useToast();
+    const [isConfirming, setIsConfirming] = useState(false);
+    const [isBusy, setIsBusy] = useState(false);
+
+    const { username, type, email, specialization, doctorId } = person;
+    const isActive = filter === 'approved' || filter === 'doctors';
+
+    async function change(action, message) {
+        if (isBusy) {
+            return;
         }
-    }
 
-    async function handleDecline() {
+        setIsBusy(true);
+
         try {
-            const data = await declineDoctor(accessToken, doctorId);
+            await action(accessToken, doctorId);
+            closeAndFocusTitle(() => setIsConfirming(false));
+            showSuccess(message);
             onChanged();
-            alert("Doctor declined successfully!");
-            console.log(data);
         } catch (error) {
-            console.error(error);
-            alert(`Doctor decline failed! ${error.message}`);
+            setIsConfirming(false);
+            showError(error.message);
+        } finally {
+            setIsBusy(false);
         }
     }
 
     return (
-        <div className="management-card">
-            <div className="management-card-column-one">
-                <p>{username}</p>
-            </div>
-            <div className="management-card-column-two">
-                <p>{type}</p>
-            </div>
-            <div className="management-card-colum-three">
-                <p>{specialization}</p>
-            </div>
-            <div className="management-card-column-four">
-                <p>{email}</p>
-            </div>
-            <div className="management-card-actions">
-                <button onClick={handleApprove}>Approve</button>
-                <button onClick={handleDecline}>Decline</button>
-            </div>
-        </div>
+        <tr role="row">
+            <DataCell label="Name">{username}</DataCell>
+            <DataCell label="Type">{type}</DataCell>
+            <DataCell label="Specialization">{specialization}</DataCell>
+            <DataCell label="Email">{email}</DataCell>
+            <DataCell label="Actions">
+                <div className="table-actions">
+                    {!isActive && (
+                        <button
+                            type="button"
+                            className="table-btn"
+                            aria-disabled={isBusy}
+                            onClick={() => change(approveDoctor, `${username} is approved.`)}
+                        >Approve<span className="visually-hidden"> {username}</span></button>
+                    )}
+                    {filter !== 'declined' && (
+                        <button type="button" className="table-btn" onClick={() => setIsConfirming(true)}>
+                            Decline<span className="visually-hidden"> {username}</span>
+                        </button>
+                    )}
+                </div>
+
+                {isConfirming && (
+                    <ConfirmDialog
+                        title={`Decline ${username}?`}
+                        text="The doctor will not be listed and patients will not be able to book."
+                        confirmLabel={isBusy ? 'Declining…' : 'Yes, decline'}
+                        isBusy={isBusy}
+                        onConfirm={() => change(declineDoctor, `${username} is declined.`)}
+                        onCancel={() => setIsConfirming(false)}
+                    />
+                )}
+            </DataCell>
+        </tr>
     );
 }
 

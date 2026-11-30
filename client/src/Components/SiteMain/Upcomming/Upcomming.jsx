@@ -1,45 +1,54 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { getUpcommingAppointments } from '../../../services/appointmentsService';
+import { useAsync } from '../../../Hooks/useAsync';
 import { useAuth } from '../../../Hooks/useAuth';
+import AsyncState from '../../Common/AsyncState';
+import DataTable from '../../Common/DataTable';
 import DoctorUpcomming from './DoctorUpcomming';
 import UserUpcomming from './UserUpcomming';
+import UpcommingCard from './UpcommingCard';
 
 function UpcommingAppointments() {
     const [searchParams, setSearchParams] = useSearchParams();
-    const [appointments, setAppointments] = useState([]);
-    const { authUserData } = useAuth();
+    const { authUserData: { accessToken, id, role } } = useAuth();
 
-    const query = searchParams.get('filter') || searchParams.get('status') ||
-        (authUserData.role === 'doctor' ? 'today' : 'confirmed');
-    const path = authUserData.role === 'doctor' ? 'doctor' : 'patient';
+    const isDoctor = role === 'doctor';
+    const path = isDoctor ? 'doctor' : 'patient';
+    const queryName = isDoctor ? 'filter' : 'status';
+    const query = searchParams.get(queryName) || (isDoctor ? 'today' : 'confirmed');
+    const personLabel = isDoctor ? 'Patient' : 'Doctor';
 
-    function handleOnchange(value, queryOptions) {
-        setSearchParams({ [queryOptions]: value });
-    }
+    const load = useCallback(() => getUpcommingAppointments(accessToken, id, query, path), [accessToken, id, query, path]);
+    const state = useAsync(load);
 
-    function handleOnCancelled(appointmentId) {
-        setAppointments(prev => prev.filter((app) => app.id !== appointmentId));
-    }
+    const Page = isDoctor ? DoctorUpcomming : UserUpcomming;
 
-    useEffect(() => {
-        async function fetchUpcommingAppointments() {
-            try {
-                const data = await getUpcommingAppointments(authUserData.accessToken, authUserData.id, query, path);
-                setAppointments(data);
-            } catch (error) {
-                console.error(error);
-                setAppointments([]);
-                alert(`Fetching appointments failed! ${error.message}`);
-            }
-        }
-
-        fetchUpcommingAppointments();
-    }, [query]);
+    const empty = isDoctor
+        ? <p>You have no appointments in this period. Choose another period to see more.</p>
+        : <>
+            <p>You have no {query} upcoming appointments.</p>
+            <Link to="/doctors" className="btn blue-btn">Find a doctor</Link>
+        </>;
 
     return (
-        path === 'doctor' ? <DoctorUpcomming accessToken={authUserData.accessToken} filter={query} handleOnchange={handleOnchange} appointments={appointments} onCancelled={handleOnCancelled} />
-            : < UserUpcomming accessToken={authUserData.accessToken} handleOnchange={handleOnchange} status={query} appointments={appointments} onCancelled={handleOnCancelled} />
+        <Page filter={query} onFilter={(value) => setSearchParams({ [queryName]: value })}>
+            <AsyncState state={state} loadingText="Loading appointments…" empty={empty}>
+                {(appointments) => (
+                    <DataTable caption="Upcoming appointments" headings={[personLabel, 'Date & Time', 'Status', 'Notes', 'Actions']}>
+                        {appointments.map((app) => (
+                            <UpcommingCard
+                                key={app.id}
+                                appointment={app}
+                                personLabel={personLabel}
+                                accessToken={accessToken}
+                                onCancelled={state.reload}
+                            />
+                        ))}
+                    </DataTable>
+                )}
+            </AsyncState>
+        </Page>
     );
 }
 
