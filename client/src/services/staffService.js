@@ -1,17 +1,10 @@
-const END_POINT = "/api/admin";
+import { request } from './http';
 
-export async function getStaffByFilters(accessToken, filter) {
-    const response = await fetch(import.meta.env.VITE_SERVER_URL + END_POINT + `/staff?filter=${filter}`, {
-        headers: {
-            'Authorization': `Bearer ${accessToken}`
-        }
+const END_POINT = '/api/admin';
+
+export function getStaffByFilters(accessToken, filter) {
+    return request(`${END_POINT}/staff?filter=${encodeURIComponent(filter)}`, {
+        token: accessToken,
+        failMessage: 'Failed to fetch staff'
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data?.message || "Failed to fetch staff");
-    }
-
-    return data;
 }

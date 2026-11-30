@@ -1,44 +1,29 @@
-import { createContext, useState, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { UserContext } from './contexts';
+import { useToast } from '../Hooks/useToast';
+import { onSessionExpired, SESSION_MESSAGE } from '../services/http';
+import { GUEST, loadSession, saveSession } from '../utils/session';
 
-export const UserContext = createContext();
-//TODO: create user persisted state, when user refreshes the page
 function AuthProvider({ children }) {
-    const [authUserData, setAuthUserData_] = useState({
-        id: '',
-        role: '',
-        email: '',
-        username: '',
-        isLoggedIn: false,
-        accessToken: sessionStorage.getItem("accessToken")
-    });
+    const { showError } = useToast();
+    const [authUserData, setState] = useState(loadSession);
 
-    const setAuthUserData = (newState) => {
-        if (newState) {
-            setAuthUserData_(newState);
-        } else {
-            setAuthUserData_({
-                id: '',
-                role: '',
-                email: '',
-                username: '',
-                isLoggedIn: false,
-                accessToken: sessionStorage.getItem("accessToken")
-            });
-        }
-    }
+    // Anything without a signed-in user means "guest"
+    const setAuthUserData = useCallback((newState) => {
+        setState(newState?.isLoggedIn ? newState : GUEST);
+    }, []);
 
-    useEffect(() => {
-        if (authUserData.accessToken) {
-            sessionStorage.setItem("accessToken", authUserData.accessToken);
-        } else {
-            sessionStorage.removeItem("accessToken");
-        }
-    }, [authUserData]);
+    useEffect(() => saveSession(authUserData), [authUserData]);
+
+    useEffect(() => onSessionExpired(() => {
+        setAuthUserData(null);
+        showError(SESSION_MESSAGE);
+    }), [setAuthUserData, showError]);
 
     const contextValue = useMemo(() => ({
         authUserData,
         setAuthUserData
-    }), [authUserData])
+    }), [authUserData, setAuthUserData]);
 
     return (
         <UserContext.Provider value={contextValue}>{children}</UserContext.Provider>

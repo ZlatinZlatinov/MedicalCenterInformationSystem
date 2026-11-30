@@ -1,6 +1,4 @@
-import { useContext } from "react";
-import { UserContext } from "../Contexts/UserContext";
+import { useContext } from 'react';
+import { UserContext } from '../Contexts/contexts';
 
-export function useAuth() {
-    return useContext(UserContext);
-}
+export const useAuth = () => useContext(UserContext);
