@@ -86,8 +86,9 @@ doctorController.get('/:doctorId',
             res.json(payload);
         } catch (error) {
             console.log("Oops, something went wrong, ", error);
-            const message = errorParser(error);
-            res.status(404).json({ message });
+            const status = getStatusCode(error);
+            const message = status === 500 ? 'The doctor could not be loaded' : errorParser(error);
+            res.status(status).json({ message });
         }
     });
 
@@ -114,8 +115,9 @@ doctorController.get('/',
             res.json(payload);
         } catch (error) {
             console.log("Oops, something went wrong, ", error);
-            const message = errorParser(error);
-            res.status(404).json({ message });
+            const status = getStatusCode(error);
+            const message = status === 500 ? 'The doctors could not be loaded' : errorParser(error);
+            res.status(status).json({ message });
         }
     });
 
