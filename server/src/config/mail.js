@@ -10,6 +10,9 @@ const transporter = nodemailer.createTransport({
     }
 });
 
+const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
+
 // Shared inline-styled template to keep emails visually aligned with the site.
 const buildEmailTemplate = ({ title, subtitle, body, buttonLabel, buttonHref }) => {
     const fontStack = "'Segoe UI', Arial, sans-serif";
@@ -80,7 +83,7 @@ async function sendVerificationEmail(to, token) {
 async function sendAppointmentConfirmationEmail(to, doctorName, appointmentDate, appointmentTime) {
     const html = buildEmailTemplate({
         title: 'Appointment confirmed',
-        subtitle: `Dr. ${doctorName}`,
+        subtitle: `Dr. ${escapeHtml(doctorName)}`,
         body: `
             <p>Your appointment is scheduled.</p>
             <p><strong>Date:</strong> ${appointmentDate}</p>
