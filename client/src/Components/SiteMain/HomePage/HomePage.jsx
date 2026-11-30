@@ -1,22 +1,31 @@
 import { Link } from 'react-router';
+import { useAuth } from '../../../Hooks/useAuth';
 import { Activity, Stethoscope, Calendar, FileText, Clock, Shield, Users, Heart } from 'lucide-react';
+import PageTitle from '../../Common/PageTitle';
 
 function HomePage() {
+    const { authUserData: { isLoggedIn } } = useAuth();
+
     return (
         <section id="home-page">
             {/* Hero Section */}
             <div className="hero-section">
                 <div className="hero-content">
-                    <h1 className="hero-title">Welcome to MediCare</h1>
+                    <PageTitle title="MediCare" className="hero-title">Welcome to MediCare</PageTitle>
                     <p className="hero-subtitle">Your trusted partner in healthcare. Book appointments, manage your health records, and connect with experienced doctors all in one place.</p>
                     <div className="hero-buttons">
-                        <Link to="/login" className="btn blue-btn">Sign In</Link>
-                        <Link to="/register" className="btn orange-btn">Get Started</Link>
+                        {isLoggedIn ? <>
+                            <Link to="/doctors" className="btn blue-btn">Find a Doctor</Link>
+                            <Link to="/dashboard" className="btn orange-btn">My Dashboard</Link>
+                        </> : <>
+                            <Link to="/login" className="btn blue-btn">Sign In</Link>
+                            <Link to="/register" className="btn orange-btn">Get Started</Link>
+                        </>}
                     </div>
                 </div>
                 <div className="hero-image">
                     <img 
-                        src="/images/medical-facility2.jpg" 
+                        src="/images/medical-facility2.jpg" width="740" height="493" 
                         alt="Modern medical facility" 
                     />
                 </div>
@@ -48,7 +57,7 @@ function HomePage() {
                         </div>
                         <h3>Health Records</h3>
                         <p>Access and manage your medical records securely. Keep track of your health history in one place.</p>
-                        <Link to="/login" className="service-link">View Records →</Link>
+                        <Link to="/my-documents" className="service-link">View Records →</Link>
                     </div>
                     <div className="service-card">
                         <div className="service-icon">
@@ -92,7 +101,7 @@ function HomePage() {
                     </div>
                     <div className="benefits-image">
                         <img 
-                            src="/images/medical-team-doctor-s-office.jpg" 
+                            src="/images/medical-team-doctor-s-office.jpg" width="1600" height="1068" loading="lazy" 
                             alt="Healthcare professionals" 
                         />
                     </div>
@@ -105,7 +114,9 @@ function HomePage() {
                     <h2>Ready to Take Control of Your Health?</h2>
                     <p>Join thousands of patients who trust MediCare for their healthcare needs.</p>
                     <div className="cta-buttons">
-                        <Link to="/register" className="btn blue-btn">Create Account</Link>
+                        {isLoggedIn
+                            ? <Link to="/dashboard" className="btn blue-btn">My Dashboard</Link>
+                            : <Link to="/register" className="btn blue-btn">Create Account</Link>}
                         <Link to="/doctors" className="btn orange-btn">Find a Doctor</Link>
                     </div>
                 </div>

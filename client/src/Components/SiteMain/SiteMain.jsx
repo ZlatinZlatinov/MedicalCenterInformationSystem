@@ -22,7 +22,7 @@ import SymptomAssistant from './SymptomAssistant/SymptomAssistant';
 
 function SiteMain() {
     return (
-        <main id="site-main">
+        <main id="site-main" tabIndex={-1}>
             <Routes>
                 <Route path='/' element={<HomePage />} />
                 <Route path='/about' element={<AboutPage />} />

@@ -4,6 +4,7 @@ import { Stethoscope, LoaderCircle, TriangleAlert, Info } from 'lucide-react';
 import { useAuth } from '../../../Hooks/useAuth';
 import { getTriageSuggestion } from '../../../services/triageService';
 import TriageResult from './TriageResult';
+import PageTitle from '../../Common/PageTitle';
 
 // Same limits as the server
 const MIN_LENGTH = 10;
@@ -47,8 +48,8 @@ function SymptomAssistant() {
     return (
         <section id="symptom-assistant">
             <header className="triage-header">
-                <Stethoscope size={40} color="#3c83f6" aria-hidden="true" />
-                <h2>Symptom Assistant</h2>
+                <Stethoscope size={40} color='var(--primary-blue)' aria-hidden="true" />
+                <PageTitle title="Symptom Assistant" />
                 <p>Describe how you feel and get a suggestion for the right specialist.</p>
             </header>
 

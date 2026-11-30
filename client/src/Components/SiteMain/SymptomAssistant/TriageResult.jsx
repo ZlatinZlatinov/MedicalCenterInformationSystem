@@ -7,7 +7,7 @@ function TriageResult({ result }) {
     if (emergency) {
         return (
             <div className="triage-emergency">
-                <h3><TriangleAlert size={24} aria-hidden="true" /> This may be an emergency</h3>
+                <h2><TriangleAlert size={24} aria-hidden="true" /> This may be an emergency</h2>
                 <p>{explanation}</p>
                 <a href="tel:112" className="triage-btn triage-btn-danger">Call 112</a>
             </div>
@@ -29,7 +29,7 @@ function TriageResult({ result }) {
             )}
 
             <p className="triage-label">{source === 'model' ? 'AI suggestion' : 'Automatic suggestion'}</p>
-            <h3>{specialty ? specialty.name : 'No specific specialist'}</h3>
+            <h2>{specialty ? specialty.name : 'No specific specialist'}</h2>
             <p>{explanation}</p>
 
             <Link
