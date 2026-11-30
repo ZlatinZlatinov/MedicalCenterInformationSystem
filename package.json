@@ -1,0 +1,11 @@
+{
+  "name": "medicare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root scripts of MediCare. The code is in client/, server/ and mcp-server/.",
+  "scripts": {
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server",
+    "mcp": "node mcp-server/server.js"
+  }
+}
