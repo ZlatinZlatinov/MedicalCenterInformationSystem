@@ -1,100 +1,105 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
-import { GraduationCap, CircleCheck, Calendar, CircleX, Phone } from "lucide-react";
-import CalendarApp from "./Calendar";
-import { getDoctorById } from "../../../services/doctorService";
+import { useCallback, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { GraduationCap, CircleCheck, Calendar, Phone, UserRound } from 'lucide-react';
+import { getDoctorById } from '../../../services/doctorService';
+import { useAsync } from '../../../Hooks/useAsync';
+import { useToast } from '../../../Hooks/useToast';
+import AsyncState from '../../Common/AsyncState';
+import Dialog from '../../Common/Dialog';
+import PageTitle from '../../Common/PageTitle';
+import CalendarApp from './Calendar';
+
+const isNotFound = ({ error }) => error?.status === 404 || error?.status === 400;
 
 function DoctorDetails() {
-    const params = useParams();
-    const [isHidden, setIsHidden] = useState(false);
-    const [doctorDetails, setDoctrorDetails] = useState({
-        imgSrc: null, doctorName: '', department: '',
-        specialty: '', experience: 0, description: '',
-        education: '', phoneNumber: '', isNzok: false
-    });
-    const navigate = useNavigate();
-    const doctorId = params.doctorId;
+    const { doctorId } = useParams();
+    const { showSuccess } = useToast();
+    const [isBooking, setIsBooking] = useState(false);
 
-    useEffect(() => {
-        async function fetchDoctorDetails() {
-            try {
-                const data = await getDoctorById(doctorId);
-                setDoctrorDetails(data);
-            } catch (error) {
-                navigate('*');
-                console.error(error);
-            }
-        }
+    const load = useCallback(() => getDoctorById(doctorId), [doctorId]);
+    const state = useAsync(load);
 
-        fetchDoctorDetails()
-    }, [doctorId]);
+    const doctor = state.data;
+    const title = doctor ? `Dr. ${doctor.doctorName}` : isNotFound(state) ? 'Doctor not found' : 'Doctor';
+
+    function handleBooked(message) {
+        setIsBooking(false);
+        showSuccess(message);
+    }
 
     return (
         <section id="doctor-details">
-            <div className="doctor-details-content">
-                {/* Main Info */}
-                <div className="details-main-info">
-                    <div className="main-info-header">
-                        <div className="main-info-img">
-                            <img src={doctorDetails.imgSrc} alt="Doctor profile picture" />
-                        </div>
+            <PageTitle title={title} className="page-title main-info-title" />
 
-                        <div className="main-info-heading">
-                            <h3 className="main-info-title">Dr. {doctorDetails.doctorName}</h3>
-                            <span className="main-infor-department">{doctorDetails.department}</span> {/*Department */}
-                            <span className="main-infor-specialty">{doctorDetails.specialty}</span> {/*Specialty */}
-                            <p className="doctor-card-experience">{doctorDetails.experience} years experience</p>
-                        </div>
+            {isNotFound(state) ? (
+                <div className="state-message">
+                    <p>This doctor does not exist or no longer works at MediCare.</p>
+                    <Link to="/doctors" className="btn blue-btn">Browse all doctors</Link>
+                </div>
+            ) : (
+                <AsyncState state={state} loadingText="Loading doctor…">
+                    {() => <div className="doctor-details-grid">
+                        <div className="doctor-details-content">
+                            <div className="details-main-info">
+                                <div className="main-info-header">
+                                    <div className="main-info-img">
+                                        {doctor.imgSrc
+                                            ? <img src={doctor.imgSrc} alt="" width="220" height="220" />
+                                            : <UserRound size={96} />}
+                                    </div>
 
-                        {doctorDetails.isNzok && <div className="nhif-logo">
-                            <div>
-                                <img src="/images/nhifLogo.svg" alt="nhif logo" />
-                                <p><CircleCheck size={16} color="green" /> Works with NHIF</p>
+                                    <div className="main-info-heading">
+                                        <p className="main-info-department">{doctor.department}</p>
+                                        <p className="main-info-specialty">{doctor.specialty}</p>
+                                        <p className="doctor-card-experience">{doctor.experience} years experience</p>
+                                    </div>
+
+                                    {doctor.isNzok && <div className="nhif-logo">
+                                        <div>
+                                            <img src="/images/nhifLogo.svg" alt="" width="48" height="48" />
+                                            <p><CircleCheck size={16} color='var(--primary-green)' /> Works with NHIF</p>
+                                        </div>
+                                    </div>}
+                                </div>
+
+                                <div className="main-info-details">
+                                    <h2>About</h2>
+                                    <p>{doctor.description}</p>
+                                </div>
                             </div>
-                        </div> }
-                    </div>
 
-                    <div className="main-info-details">
-                        <h4>About</h4>
-                        <p>{doctorDetails.description}</p>
-                    </div>
-                </div>
+                            <div className="details-education">
+                                <h2>Education</h2>
+                                <p className="icon-line"><GraduationCap size={22} color='var(--primary-green)' /> {doctor.education || 'Not provided'}</p>
+                            </div>
 
-                {/* Education */}
-                <div className="details-education">
-                    <h4>Education</h4>
+                            <div className="details-phone">
+                                <h2>Phone Number</h2>
+                                <p className="icon-line">
+                                    <Phone size={20} color='var(--primary-green)' />
+                                    {doctor.phoneNumber ? <a href={`tel:${doctor.phoneNumber}`}>{doctor.phoneNumber}</a> : 'Not provided'}
+                                </p>
+                            </div>
+                        </div>
 
-                    <ul>
-                        <li><GraduationCap size={22} color="#00d062" /> <span>{doctorDetails.education}</span></li>
-                    </ul>
-                </div>
+                        <div className="doctor-details-book">
+                            <div className="book-doctor">
+                                <div className="book-doctor-heading">
+                                    <h2 className="icon-line"><Calendar color='var(--primary-blue)' size={24} /> Book Appointment</h2>
+                                    <p>Schedule with Dr. {doctor.doctorName}</p>
+                                </div>
+                                <button type="button" className="book-doctor-btn" onClick={() => setIsBooking(true)}>Book</button>
+                            </div>
+                        </div>
+                    </div>}
+                </AsyncState>
+            )}
 
-                <div className="details-phone">
-                    <h4>Phone Number</h4>
-
-                    <ul>
-                        <li><Phone size={20} color="#00d062" /> <span>{doctorDetails.phoneNumber}</span></li>
-                    </ul>
-                </div>
-            </div>
-
-            <div className="doctor-details-book">
-                <div className="book-doctor">
-                    <div className="book-doctor-heading">
-                        <h4><Calendar color="#3c83f6" size={24} />Book Appointment</h4>
-                        <span>Schedule with Dr. {doctorDetails.doctorName}</span>
-                    </div>
-
-                    <div className="book-doctor-footer">
-                        <button className="book-doctor-btn" onClick={() => setIsHidden(!isHidden)}>Book</button>
-                    </div>
-                </div>
-            </div>
-
-            {isHidden && <div className={"book-calendar"}>
-                <CalendarApp doctorId={doctorId} doctorName={doctorDetails.doctorName} />
-                <button className="close-btn" onClick={() => setIsHidden(!isHidden)}><CircleX color="white" size={30} /></button>
-            </div>}
+            {isBooking && (
+                <Dialog title={`Book with Dr. ${doctor.doctorName}`} onClose={() => setIsBooking(false)}>
+                    <CalendarApp doctorId={doctorId} onBooked={handleBooked} />
+                </Dialog>
+            )}
         </section>
     );
 }

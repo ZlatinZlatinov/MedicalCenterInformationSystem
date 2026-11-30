@@ -1,71 +1,97 @@
-import { useEffect, useState } from "react";
-import { getAllDoctors } from "../../../services/doctorService";
-import DoctorCard from "./DoctorCard";
-import { departmentNames, specialtyNames } from "../../../Constants/departments";
-import { useSearchParams, useNavigate } from "react-router";
+import { useCallback, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { getAllDoctors } from '../../../services/doctorService';
+import { departmentNames, specialtyNames } from '../../../Constants/departments';
+import { useAsync } from '../../../Hooks/useAsync';
+import AsyncState from '../../Common/AsyncState';
+import PageTitle from '../../Common/PageTitle';
+import DoctorCard from './DoctorCard';
 
 function DoctorsList() {
     const [searchParams, setSearchParams] = useSearchParams();
-    const [doctorsList, setDoctorsList] = useState([]);
-    const navigate = useNavigate();
+    const [name, setName] = useState('');
 
-    const department = searchParams.get('department') || "";
-    const specialty = searchParams.get('specialty') || "";
+    const department = searchParams.get('department') || '';
+    const specialty = searchParams.get('specialty') || '';
 
-    function handleOnchange(e) {
-        const name = e.target.name;
-        const value = e.target.value;
-        setSearchParams({ [name]: value });
-    }
+    const load = useCallback(() => getAllDoctors(department, specialty), [department, specialty]);
+    const state = useAsync(load);
 
-    useEffect(() => {
-        async function fetchDoctors() {
-            try {
-                const data = await getAllDoctors(department, specialty);
-                setDoctorsList(data);
-            } catch (error) {
-                navigate('*');
-                console.error(error);
-            }
+    function handleFilter({ target }) {
+        const next = new URLSearchParams(searchParams);
+
+        if (target.value) {
+            next.set(target.name, target.value);
+        } else {
+            next.delete(target.name);
         }
 
-        fetchDoctors();
-    }, [department, specialty]);
+        setSearchParams(next);
+    }
+
+    function clearFilters() {
+        setName('');
+        setSearchParams({});
+    }
+
+    const matches = (doctors) => doctors.filter((d) =>
+        (d.username ?? '').toLowerCase().includes(name.trim().toLowerCase()));
 
     return (
         <section id="doctors-list">
             <div id="browse-doctors">
-                <h2>Browse Doctors</h2>
+                <PageTitle title="Find a Doctor">Browse Doctors</PageTitle>
+
                 <div className="search-doctors">
-                    <input type="search" name="searchDoctors" id="searchDoctors" placeholder="Search doctors..." />
+                    <div className="search-field">
+                        <label htmlFor="searchDoctors">Name</label>
+                        <input type="search" id="searchDoctors" value={name} onChange={(e) => setName(e.target.value)} />
+                    </div>
 
-                    <select name="department" id="department" onChange={handleOnchange} value={department}>
-                        <option value="All Departments">All Departments</option>
-                        {departmentNames.map((d, index) => {
-                            return <option value={d} key={index}>{d}</option>
-                        })}
-                    </select>
+                    <div>
+                        <label htmlFor="department">Department</label>
+                        <select name="department" id="department" onChange={handleFilter} value={department}>
+                            <option value="">All Departments</option>
+                            {departmentNames.map((d) => <option value={d} key={d}>{d}</option>)}
+                        </select>
+                    </div>
 
-                    <select name="specialty" id="specialty" onChange={handleOnchange} value={specialty}>
-                        <option value="All Specialties">All Specialties</option>
-                        {specialtyNames.map((s, index) => {
-                            return <option value={s} key={index}>{s}</option>
-                        })}
-                    </select>
+                    <div>
+                        <label htmlFor="specialty">Specialty</label>
+                        <select name="specialty" id="specialty" onChange={handleFilter} value={specialty}>
+                            <option value="">All Specialties</option>
+                            {specialtyNames.map((s) => <option value={s} key={s}>{s}</option>)}
+                        </select>
+                    </div>
                 </div>
             </div>
 
-            <div className="all-doctors">
-                {doctorsList[0] ? doctorsList.map((doc) => <DoctorCard
-                    key={doc.doctorId}
-                    doctorId={doc.doctorId}
-                    imgSrc={doc.profilePicture}
-                    doctorName={doc.username}
-                    department={doc.department}
-                    specialty={doc.specialty}
-                    experience={doc.experience}
-                />) : <p>No doctors were found</p>}
-            </div>
+            <AsyncState
+                state={state}
+                loadingText="Loading doctors…"
+                isEmpty={(doctors) => matches(doctors).length === 0}
+                empty={<>
+                    <p>No doctors match your search. Try another name, department or specialty.</p>
+                    <button type="button" className="btn blue-btn" onClick={clearFilters}>Show all doctors</button>
+                </>}
+            >
+                {(doctors) => <>
+                    <p className="result-count" role="status">
+                        {matches(doctors).length} {matches(doctors).length === 1 ? 'doctor' : 'doctors'} found
+                    </p>
+                    <ul className="all-doctors">
+                        {matches(doctors).map((doc) => <DoctorCard
+                            key={doc.doctorId}
+                            doctorId={doc.doctorId}
+                            imgSrc={doc.profilePicture}
+                            doctorName={doc.username}
+                            department={doc.department}
+                            specialty={doc.specialty}
+                            experience={doc.experience}
+                        />)}
+                    </ul>
+                </>}
+            </AsyncState>
         </section>
     );
 }
