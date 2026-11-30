@@ -8,15 +8,15 @@ MediCare is a comprehensive medical center information system that manages appoi
 
 ## Commands
 <!-- How to install, run, test. Keep these exact and working. -->
-- Install: npm install
+- Install: npm install, in `client/` and in `server/` (the root has only scripts)
 - Run: npm start
-- Test: npm test (until the root `package.json` exists, run it in `server/`)
-- Coverage: npm run coverage
+- Test: npm test
+- Coverage: npm run coverage (not set up yet: phase 8)
 - MCP server: npm run --silent mcp
 
 ## Conventions
 <!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
-Code lives in `client/` for the React frontend and `server/` for the Express backend. Business rules live in the service layer (`server/src/services/`).
+Code lives in `client/` for the React frontend, `server/` for the Express backend and `mcp-server/` for the MCP server. Business rules live in the service layer (`server/src/services/`).
 
 ## Layers
 <!-- Fill in the file or folder for each layer. -->
@@ -41,9 +41,13 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The MCP server
 <!-- Where it lives and how it authenticates. -->
-- Lives in `mcp-server/`, grew out of Exercise 1.
+- Lives in `mcp-server/`, grew out of Exercise 1: its own JSON-RPC loop over stdio, no SDK, dependencies come from `server/node_modules`.
+- Files: `server.js` (stdio), `protocol.js` (JSON-RPC), `actor.js` (token → user), `tools.js` and `validateArgs.js` (tools), `env.js` (must be required first: keeps stdout clean).
+- Tools: `list_doctors`, `check_available_slots`, `list_my_appointments`, `book_appointment`, `cancel_appointment`. Use these names in code, tests and documents.
 - Every tool calls a service function; none touches the data layer or the database directly.
-- It carries a user, and enforces exactly the same authorization rules as the HTTP API.
+- It carries a user, and enforces exactly the same authorization rules as the HTTP API. The user comes from `MCP_TOKEN`, an ordinary session token; admin tokens are refused.
+- stdout is only for JSON-RPC. Never log a message, an argument or the token.
+- Tool results reach the client's model: use a seeded patient with demo data only.
 - Adding a tool means adding a row to the table in `SPEC.md` too.
 
 ## Tests and coverage
