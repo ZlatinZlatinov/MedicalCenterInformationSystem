@@ -1,4 +1,3 @@
-const { sendAppointmentConfirmationEmail } = require('../config/mail');
 const { hasUser, isDoctor } = require('../middlewares/guard');
 const { validate } = require('../middlewares/validate');
 const { bookAppointment, getAppointmentsForPatient, cancelAppointment, getAppointmentsForDoctor } = require('../services/appointmentsService');
@@ -11,10 +10,6 @@ appontintmentsController.post('/', hasUser(),
     body('doctorId').not().isArray().withMessage('Invalid doctor ID').bail()
         .isInt({ min: 1 })
         .withMessage('Invalid doctor ID'),
-    // The name is only used in the HTML of the confirmation email
-    body('doctorName').optional({ values: 'falsy' }).isString().withMessage('Invalid doctor name').bail()
-        .trim().isLength({ max: 255 }).withMessage('Invalid doctor name').bail()
-        .escape(),
     body('appointmentDate').isString().withMessage('Invalid appointment date. Use YYYY-MM-DD').bail()
         .isDate({ format: 'YYYY-MM-DD', strictMode: true })
         .withMessage('Invalid appointment date. Use YYYY-MM-DD'),
@@ -29,33 +24,16 @@ appontintmentsController.post('/', hasUser(),
         .toBoolean(),
     validate,
     async (req, res) => {
-        const { doctorId, doctorName, isInitial, isNzok, appointmentDate, appointmentTime } = req.body;
-        const patientId = req.user.id;
-        const userEmail = req.user.email;
+        const { doctorId, isInitial, isNzok, appointmentDate, appointmentTime } = req.body;
 
         try {
-            const appointmentDateTime = new Date(`${appointmentDate}T${appointmentTime}`);
-            if (appointmentDateTime < new Date()) {
-                return res.status(400).json({
-                    message: 'Cannot book appointments in the past'
-                });
-            }
-
-            const appointment = await bookAppointment({
+            const appointment = await bookAppointment(req.user, {
                 doctorId: parseInt(doctorId),
-                patientId,
                 isInitial,
                 appointmentDate,
                 appointmentTime,
                 isNzok: isNzok || false
             });
-
-            // The appointment is already saved, so a failed email must not be reported as a failed booking
-            try {
-                await sendAppointmentConfirmationEmail(userEmail, doctorName, appointmentDate, appointmentTime);
-            } catch (error) {
-                console.error("Failed to send appointment confirmation email: ", error);
-            }
 
             res.status(201).json({
                 message: 'Appointment booked successfully',
