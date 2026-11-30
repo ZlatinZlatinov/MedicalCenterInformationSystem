@@ -1,69 +1,46 @@
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from 'react-router';
 import { Activity, MoveLeft } from 'lucide-react';
-import { useEffect, useState } from "react";
-import { verifyEmail } from "../../../services/authService";
-//TODO: add token validation and update UI
+import { verifyEmail } from '../../../services/authService';
+import { useForm } from '../../../Hooks/useForm';
+import FormMessage from '../../Common/FormMessage';
+import PageTitle from '../../Common/PageTitle';
+import SubmitButton from '../../Common/SubmitButton';
+
 function VerifyEmail() {
-    const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const [formData, setFormData] = useState({
-        token: '',
-        message: `Confirm email verification`
+    const token = searchParams.get('token');
+    const form = useForm({}, () => ({}), async () => {
+        await verifyEmail(token);
+        return 'Your email is verified. You can log in now.';
     });
 
-    useEffect(() => {
-        const token = searchParams.get("token")
-
-        if (!token) {
-            navigate('/');
-        }
-
-        setFormData((oldData) => ({ ...oldData, token }));
-    }, []);
-
-    async function handleOnSubmit(e) {
-        e.preventDefault();
-
-        try {
-            await verifyEmail(formData.token);
-
-            setFormData((old) => ({
-                ...old,
-                'message': "Email verification successful."
-            }));
-
-            setTimeout(() => {
-                navigate('/login');
-            }, 2500);
-        } catch (error) {
-            setFormData((old) => ({
-                ...old,
-                'message': error.message
-            }));
-        }
-    }
+    const isDone = form.message?.type === 'success';
 
     return (
         <section id="verify-email">
-            <form id="confirm-email" className="auth-form" onSubmit={handleOnSubmit}>
+            <form id="confirm-email" className="auth-form" onSubmit={form.handleSubmit}>
                 <div className="form-header">
-                    <p className="form-logo">
-                        <Activity className="activity" />
-                    </p>
-                    <h2 className='form-heading'>Verify Email</h2>
-                    <span>{formData.message}</span>
+                    <p className="form-logo"><Activity className="activity" /></p>
+                    <PageTitle title="Verify Email" className="form-heading" />
                 </div>
 
                 <div className="form-fields">
-                    <p className="text-center">Click the button bellow to confirm your email address and activate account.</p>
+                    <FormMessage type={token ? form.message?.type : 'error'}>
+                        {token ? form.message?.text : 'This link is not complete. Open the link from your email again.'}
+                    </FormMessage>
 
-                    <div className="form-btn">
-                        <input type="submit" className='auth-btn' value="Verify Email" />
-                    </div>
+                    {token && !isDone && <>
+                        <p className="text-center">Click the button below to confirm your email address and activate your account.</p>
+                        <div className="form-btn">
+                            <SubmitButton isBusy={form.isBusy} busyLabel="Verifying…">Verify Email</SubmitButton>
+                        </div>
+                    </>}
+
+                    {isDone && <Link to="/login" className="btn blue-btn">Go to login</Link>}
                 </div>
 
                 <div className="form-footer">
-                    <p><Link to='/' className='form-redirect'><MoveLeft /><span>Back To Home</span></Link></p>
+                    <p><Link to="/" className="form-redirect"><MoveLeft /><span>Back To Home</span></Link></p>
                 </div>
             </form>
         </section>

@@ -1,199 +1,104 @@
-import { useState } from "react";
-import { createSchedule } from "../../../services/doctorService";
-import { useNavigate } from "react-router";
-import { useAuth } from "../../../Hooks/useAuth";
+import { useNavigate } from 'react-router';
+import { createSchedule } from '../../../services/doctorService';
+import { useAuth } from '../../../Hooks/useAuth';
+import { useForm } from '../../../Hooks/useForm';
+import { useToast } from '../../../Hooks/useToast';
+import FormField from '../../Common/FormField';
+import FormMessage from '../../Common/FormMessage';
+import PageTitle from '../../Common/PageTitle';
+import SubmitButton from '../../Common/SubmitButton';
 
-const startTime = '09:00';
-const endTime = '17:00';
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const DURATIONS = { 15: '15 minutes', 30: '30 minutes', 45: '45 minutes', 60: '1 hour' };
+const MAX_PRICE = 500;
+
+const INITIAL = {
+    duration: '15',
+    isFree: false,
+    price: '0',
+    ...Object.fromEntries(DAYS.flatMap((day) => [[`${day}Start`, '09:00'], [`${day}End`, '17:00']]))
+};
+
+function validate(values) {
+    const errors = {};
+    const price = Number(values.price);
+
+    if (values.price === '' || !(price >= 0 && price <= MAX_PRICE)) {
+        errors.price = `Enter a price from 0 to ${MAX_PRICE}.`;
+    }
+
+    for (const day of DAYS) {
+        const start = values[`${day}Start`];
+        const end = values[`${day}End`];
+
+        if (!start) {
+            errors[`${day}Start`] = `Enter the start time for ${day}.`;
+        } else if (!end) {
+            errors[`${day}End`] = `Enter the end time for ${day}.`;
+        } else if (start >= end) {
+            errors[`${day}End`] = 'The end time must be after the start time.';
+        }
+    }
+
+    return errors;
+}
 
 function DoctorSchedule() {
     const navigate = useNavigate();
+    const { showSuccess } = useToast();
     const { authUserData } = useAuth();
-    const [formData, setFormData] = useState({
-        duration: 15,
-        isFree: false,
-        price: 0,
-        step: 15,
-        mondayStart: startTime,
-        mondayEnd: endTime,
-        tuesdayStart: startTime,
-        tuesdayEnd: endTime,
-        wednesdayStart: startTime,
-        wednesdayEnd: endTime,
-        thursdayStart: startTime,
-        thursdayEnd: endTime,
-        fridayStart: startTime,
-        fridayEnd: endTime,
+
+    const form = useForm(INITIAL, validate, async (values) => {
+        await createSchedule({
+            price: values.price,
+            duration: Number(values.duration),
+            isFree: values.isFree,
+            weekDays: DAYS.map((day) => ({
+                dayOfWeek: day,
+                startTime: values[`${day}Start`],
+                endTime: values[`${day}End`],
+                isAvailable: true
+            }))
+        }, authUserData.accessToken);
+
+        showSuccess('Your weekly schedule is saved.');
+        navigate('/dashboard');
     });
-
-    function handleOnChange(e) {
-        const name = e.target.name;
-        const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-
-        setFormData(prev => ({
-            ...prev,
-            [name]: value
-        }));
-    }
-
-    async function handleOnSubmit(e) {
-        e.preventDefault();
-
-        const payload = {
-            price: formData.price,
-            duration: Number(formData.duration),
-            isFree: formData.isFree,
-            weekDays: [
-                {
-                    dayOfWeek: 'Monday',
-                    startTime: formData.mondayStart,
-                    endTime: formData.mondayEnd,
-                    isAvailable: true,
-                },
-                {
-                    dayOfWeek: 'Tuesday',
-                    startTime: formData.tuesdayStart,
-                    endTime: formData.tuesdayEnd,
-                    isAvailable: true,
-                },
-                {
-                    dayOfWeek: 'Wednesday',
-                    startTime: formData.wednesdayStart,
-                    endTime: formData.wednesdayEnd,
-                    isAvailable: true,
-                },
-                {
-                    dayOfWeek: 'Thursday',
-                    startTime: formData.thursdayStart,
-                    endTime: formData.thursdayEnd,
-                    isAvailable: true,
-                },
-                {
-                    dayOfWeek: 'Friday',
-                    startTime: formData.fridayStart,
-                    endTime: formData.fridayEnd,
-                    isAvailable: true,
-                },
-            ]
-        }
-
-        try {
-            await createSchedule(payload, authUserData.accessToken);
-            console.log("Schedule created!");
-            navigate('/dashboard');
-        } catch (error) {
-            console.log(error);
-            alert("Oops, something went wrong!");
-        }
-    }
 
     return (
         <section id="doc-schedule">
-            <form id="doc-schedule-form" className="auth-form" onSubmit={handleOnSubmit}>
+            <PageTitle title="Manage Schedule" />
+
+            <form id="doc-schedule-form" className="auth-form" onSubmit={form.handleSubmit} noValidate>
                 <fieldset>
-                    <legend>
-                        <h3>Appointment Settings</h3>
-                    </legend>
+                    <legend>Appointment Settings</legend>
 
-                    <div className="input-field">
-                        <label htmlFor="duration">Appointment Duration</label>
-                        <select name="duration" id="duration" value={formData.duration} onChange={handleOnChange}>
-                            <option value={15}>15 minutes</option>
-                            <option value={30}>30 minutes</option>
-                            <option value={45}>45 minutes</option>
-                            <option value={60}>1 hour</option>
-                        </select>
-                    </div>
+                    <FormField as="select" label="Appointment Duration" {...form.field('duration')}>
+                        {Object.entries(DURATIONS).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                    </FormField>
 
-                    <div className="input-field">
+                    <div className="checkbox-field">
+                        <input type="checkbox" name="isFree" id="isFree" checked={form.values.isFree} onChange={form.handleChange} />
                         <label htmlFor="isFree">Free Appointments</label>
-                        <input type="checkbox" name="isFree" id="isFree" checked={formData.isFree} onChange={handleOnChange} />
                     </div>
 
-                    <div className="input-field">
-                        <label htmlFor="price">Appointment Price</label>
-                        <input type="number" name="price" id="price" value={formData.price} onChange={handleOnChange} />
-                    </div>
+                    <FormField label="Appointment Price" type="number" min={0} max={MAX_PRICE} step="0.01" {...form.field('price')} />
                 </fieldset>
 
-                <fieldset>
-                    <legend>
-                        <h3>Weely Schedule</h3>
-                    </legend>
-                    <div className="intput-container">
-                        <h4>Monday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="mondayStart">Start Time</label>
-                                <input type="time" name="mondayStart" id="mondayStart" min={startTime} value={formData.mondayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="mondayEnd">End Time</label>
-                                <input type="time" name="mondayEnd" id="mondayEnd" value={formData.mondayEnd} onChange={handleOnChange} />
-                            </div>
+                {DAYS.map((day) => (
+                    <fieldset key={day}>
+                        <legend>{day}</legend>
+                        <div className="time-row">
+                            <FormField label="Start Time" type="time" {...form.field(`${day}Start`)} />
+                            <FormField label="End Time" type="time" {...form.field(`${day}End`)} />
                         </div>
-                    </div>
+                    </fieldset>
+                ))}
 
-                    <div className="intput-container">
-                        <h4>Tuesday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="tuesdayStart">Start Time</label>
-                                <input type="time" name="tuesdayStart" id="tuesdayStart" value={formData.tuesdayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="tuesdayEnd">End Time</label>
-                                <input type="time" name="tuesdayEnd" id="tuesdayEnd" value={formData.tuesdayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="intput-container">
-                        <h4>Wednesday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="wednesdayStart">Start Time</label>
-                                <input type="time" name="wednesdayStart" id="wednesdayStart" value={formData.wednesdayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="wednesdayEnd">End Time</label>
-                                <input type="time" name="wednesdayEnd" id="wednesdayEnd" value={formData.wednesdayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="intput-container">
-                        <h4>Thursday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="thursdayStart">Start Time</label>
-                                <input type="time" name="thursdayStart" id="thursdayStart" value={formData.thursdayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="thursdayEnd">End Time</label>
-                                <input type="time" name="thursdayEnd" id="thursdayEnd" value={formData.thursdayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="intput-container">
-                        <h4>Friday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="fridayStart">Start Time</label>
-                                <input type="time" name="fridayStart" id="fridayStart" value={formData.fridayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="fridayEnd">End Time</label>
-                                <input type="time" name="fridayEnd" id="fridayEnd" value={formData.fridayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                </fieldset>
+                <FormMessage type={form.message?.type}>{form.message?.text}</FormMessage>
 
                 <div className="form-btn">
-                    <input type="submit" className="auth-btn" value="Save" />
+                    <SubmitButton isBusy={form.isBusy} busyLabel="Saving…">Save</SubmitButton>
                 </div>
             </form>
         </section>

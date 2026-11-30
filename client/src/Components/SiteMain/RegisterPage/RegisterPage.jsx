@@ -1,157 +1,80 @@
 import { Link, useNavigate } from 'react-router';
-import { Activity, MoveLeft, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { Activity, MoveLeft } from 'lucide-react';
+import { GoogleLogin } from '@react-oauth/google';
 import { registerUser, loginWithGoogle } from '../../../services/authService';
 import { useAuth } from '../../../Hooks/useAuth';
-import { GoogleLogin } from '@react-oauth/google';
+import { useForm } from '../../../Hooks/useForm';
+import { email, password, required } from '../../../utils/validate';
+import FormField from '../../Common/FormField';
+import FormMessage from '../../Common/FormMessage';
+import PageTitle from '../../Common/PageTitle';
+import SubmitButton from '../../Common/SubmitButton';
 
-const initialMessage = "Join MediCare today";
+const EMPTY = { username: '', phoneNumber: '', email: '', password: '', confirmPassword: '' };
+
+function validate(values) {
+    const errors = { ...email(values), ...password(values) };
+
+    if (values.username.trim().length < 5) {
+        errors.username = 'Enter your first and last name, at least 5 characters.';
+    }
+
+    if (!/^\+?\d{10,12}$/.test(values.phoneNumber.trim())) {
+        errors.phoneNumber = 'Enter a Bulgarian phone number like 0888123456.';
+    }
+
+    if (values.password !== values.confirmPassword) {
+        errors.confirmPassword = 'The two passwords are not the same.';
+    }
+
+    return {
+        ...errors,
+        ...required(values, {
+            username: 'Name', phoneNumber: 'Phone number', email: 'Email',
+            password: 'Password', confirmPassword: 'Confirm password'
+        })
+    };
+}
 
 function RegisterPage() {
     const { setAuthUserData } = useAuth();
     const navigate = useNavigate();
-    const [formMessage, setFormMessage] = useState(initialMessage);
-    const [formData, setFormData] = useState({
-        username: '',
-        phoneNumber: '',
-        email: '',
-        password: '',
-        confirmPassword: ''
+    const form = useForm(EMPTY, validate, async (values) => {
+        await registerUser(values);
+        form.reset();
+        return 'Your account is created. Check your email for the verification link.';
     });
 
-    function handleOnChange(e) {
-        const name = e.target.name;
-        const value = e.target.value;
-
-        setFormData(prev => ({
-            ...prev,
-            [name]: value
-        }));
-    }
-
-    async function handleOnSubmit(e) {
-        e.preventDefault();
-
-        if (!formData.username || !formData.email || !formData.phoneNumber || !formData.password || !formData.confirmPassword) {
-            setFormMessage("All fields are required!");
-            return;
-        }
-
-        if (formData.password !== formData.confirmPassword) {
-            setFormMessage("Password and Confirm Password fields should be equal!");
-            return;
-        }
-
+    async function handleGoogleSuccess(response) {
         try {
-            await registerUser({
-                username: formData.username,
-                phoneNumber: formData.phoneNumber,
-                email: formData.email,
-                password: formData.password,
-                confirmPassword: formData.confirmPassword,
-            });
-
-            setFormMessage("Please, check your email for verification link.");
-        } catch (error) {
-            setFormMessage(error.message);
-        }
-    }
-
-    async function handleGoogleSuccess(credentialResponse) {
-        try {
-            const authData = await loginWithGoogle(credentialResponse.credential);
-
-            setAuthUserData({
-                id: authData.id,
-                role: authData.role,
-                email: authData.email,
-                username: authData.username,
-                isLoggedIn: true,
-                accessToken: authData.accessToken,
-            });
-
+            const { id, role, email, username, accessToken } = await loginWithGoogle(response.credential);
+            setAuthUserData({ id, role, email, username, accessToken, isLoggedIn: true });
             navigate('/');
         } catch (error) {
-            setFormMessage(error.message || "Google registration failed!");
+            form.setMessage({ type: 'error', text: error.message });
         }
     }
 
     return (
         <section id="register-page">
-            <form id="register-form" className='auth-form' onSubmit={handleOnSubmit}>
+            <form id="register-form" className="auth-form" onSubmit={form.handleSubmit} noValidate>
                 <div className="form-header">
-                    <p className="form-logo">
-                        {formMessage === initialMessage ? <Activity className="activity" /> :
-                            <TriangleAlert color='red' size={32} />}
-                    </p>
-                    <h2 className='form-heading'>Create Account</h2>
-                    <span>{formMessage}</span>
+                    <p className="form-logo"><Activity className="activity" /></p>
+                    <PageTitle title="Register" className="form-heading">Create Account</PageTitle>
+                    <p>Join MediCare today. All fields are required.</p>
                 </div>
 
                 <div className="form-fields">
-                    <div className="input-field">
-                        <label htmlFor="username">First & Last Name</label>
-                        <input
-                            type="text"
-                            name="username"
-                            id="username"
-                            minLength={5}
-                            maxLength={50}
-                            value={formData.username}
-                            onChange={handleOnChange}
-                        />
-                    </div>
+                    <FormField label="First & Last Name" autoComplete="name" maxLength={50} required {...form.field('username')} />
+                    <FormField label="Phone Number" type="tel" autoComplete="tel" maxLength={13} required {...form.field('phoneNumber')} />
+                    <FormField label="Email" type="email" autoComplete="email" required {...form.field('email')} />
+                    <FormField label="Password" type="password" autoComplete="new-password" help="At least 6 characters" required {...form.field('password')} />
+                    <FormField label="Confirm Password" type="password" autoComplete="new-password" required {...form.field('confirmPassword')} />
 
-                    <div className="input-field">
-                        <label htmlFor="phoneNumber">Phone Number</label>
-                        <input
-                            type="text"
-                            name="phoneNumber"
-                            id="phoneNumber"
-                            minLength={10}
-                            maxLength={13}
-                            value={formData.phoneNumber}
-                            onChange={handleOnChange}
-                        />
-                    </div>
-
-                    <div className="input-field">
-                        <label htmlFor="email">Email</label>
-                        <input
-                            type="email"
-                            name="email"
-                            id="email"
-                            value={formData.email}
-                            onChange={handleOnChange}
-                        />
-                    </div>
-
-                    <div className="input-field">
-                        <label htmlFor="password">Password</label>
-                        <input
-                            type="password"
-                            name="password"
-                            id="password"
-                            minLength={6}
-                            value={formData.password}
-                            onChange={handleOnChange}
-                        />
-                    </div>
-
-                    <div className="input-field">
-                        <label htmlFor="confirmPassword">Confirm Password</label>
-                        <input
-                            type="password"
-                            name="confirmPassword"
-                            id="confirmPassword"
-                            minLength={6}
-                            value={formData.confirmPassword}
-                            onChange={handleOnChange}
-                        />
-                    </div>
+                    <FormMessage type={form.message?.type}>{form.message?.text}</FormMessage>
 
                     <div className="form-btn">
-                        <input type="submit" className='auth-btn' value="Create Account" />
+                        <SubmitButton isBusy={form.isBusy} busyLabel="Creating account…">Create Account</SubmitButton>
                     </div>
 
                     <div className="oauth-separator">
@@ -161,17 +84,16 @@ function RegisterPage() {
                     <div className="google-btn-wrapper">
                         <GoogleLogin
                             onSuccess={handleGoogleSuccess}
-                            onError={() => setFormMessage("Google registration failed!")}
+                            onError={() => form.setMessage({ type: 'error', text: 'Google registration failed!' })}
                             text="signup_with"
                             shape="rectangular"
-                            width="100%"
                         />
                     </div>
                 </div>
 
                 <div className="form-footer">
-                    <p>Already Have an account? <Link to='/login' className="blue-redirect">Sign In</Link></p>
-                    <p><Link to='/' className='form-redirect'><MoveLeft /><span>Back To Home</span></Link></p>
+                    <p>Already have an account? <Link to="/login" className="blue-redirect">Sign In</Link></p>
+                    <p><Link to="/" className="form-redirect"><MoveLeft /><span>Back To Home</span></Link></p>
                 </div>
             </form>
         </section>

@@ -1,114 +1,58 @@
-import { Link, useNavigate } from "react-router";
-import { Activity, MoveLeft, TriangleAlert } from 'lucide-react';
-import { useState } from "react";
-import { loginUser, loginWithGoogle } from "../../../services/authService";
-import { useAuth } from "../../../Hooks/useAuth";
-import { GoogleLogin } from "@react-oauth/google";
+import { Link, useLocation, useNavigate } from 'react-router';
+import { Activity, MoveLeft } from 'lucide-react';
+import { GoogleLogin } from '@react-oauth/google';
+import { loginUser, loginWithGoogle } from '../../../services/authService';
+import { useAuth } from '../../../Hooks/useAuth';
+import { useForm } from '../../../Hooks/useForm';
+import { email, password, required } from '../../../utils/validate';
+import FormField from '../../Common/FormField';
+import FormMessage from '../../Common/FormMessage';
+import PageTitle from '../../Common/PageTitle';
+import SubmitButton from '../../Common/SubmitButton';
 
-const initialMessage = "Sign in to access your MediCare account";
+const validate = (values) => ({
+    ...email(values),
+    ...password(values),
+    ...required(values, { email: 'Email', password: 'Password' })
+});
 
 function LoginPage() {
     const { setAuthUserData } = useAuth();
     const navigate = useNavigate();
-    const [formMessage, setFormMessage] = useState(initialMessage);
-    const [formData, setFormData] = useState({
-        email: '',
-        password: ''
-    });
+    const location = useLocation();
+    const form = useForm({ email: '', password: '' }, validate, async (values) => signIn(await loginUser(values)));
 
-    function handleOnChange(e) {
-        const name = e.target.name;
-        const value = e.target.value;
-
-        setFormData(prev => ({
-            ...prev,
-            [name]: value
-        }));
+    function signIn({ id, role, email, username, accessToken }) {
+        setAuthUserData({ id, role, email, username, accessToken, isLoggedIn: true });
+        // Back to the page that asked for a login
+        navigate(location.state?.from ?? '/');
     }
 
-    async function handleOnSubmit(e) {
-        e.preventDefault();
-
-        if (!formData.email || !formData.password) {
-            setFormMessage("All fields a required!");
-            return;
-        }
-
+    async function handleGoogleSuccess(response) {
         try {
-            const authData = await loginUser(formData);
-
-            setAuthUserData({
-                id: authData.id,
-                role: authData.role,
-                email: authData.email,
-                username: authData.username,
-                isLoggedIn: true,
-                accessToken: authData.accessToken,
-            });
-
-            navigate('/');
+            signIn(await loginWithGoogle(response.credential));
         } catch (error) {
-            setFormMessage(error.message);
-        }
-    }
-
-    async function handleGoogleSuccess(credentialResponse) {
-        try {
-            const authData = await loginWithGoogle(credentialResponse.credential);
-
-            setAuthUserData({
-                id: authData.id,
-                role: authData.role,
-                email: authData.email,
-                username: authData.username,
-                isLoggedIn: true,
-                accessToken: authData.accessToken,
-            });
-
-            navigate('/');
-        } catch (error) {
-            setFormMessage(error.message || "Google sign in failed!");
+            form.setMessage({ type: 'error', text: error.message });
         }
     }
 
     return (
         <section id="login-page">
-            <form id="login-form" className="auth-form" onSubmit={handleOnSubmit}>
+            <form id="login-form" className="auth-form" onSubmit={form.handleSubmit} noValidate>
                 <div className="form-header">
-                    <p className="form-logo">
-                        {formMessage === initialMessage ? <Activity className="activity" /> :
-                            <TriangleAlert color='red' size={32} />}
-                    </p>
-                    <h2 className="form-heading">Welcome Back</h2>
-                    <span>{formMessage}</span>
+                    <p className="form-logo"><Activity className="activity" /></p>
+                    <PageTitle title="Login" className="form-heading">Welcome Back</PageTitle>
+                    <p>Sign in to access your MediCare account</p>
                 </div>
 
                 <div className="form-fields">
-                    <div className="input-field">
-                        <label htmlFor="email">Email</label>
-                        <input
-                            type="email"
-                            name="email"
-                            id="email"
-                            value={formData.email}
-                            onChange={handleOnChange}
-                        />
-                    </div>
+                    <FormField label="Email" type="email" autoComplete="email" required {...form.field('email')} />
+                    <FormField label="Password" type="password" autoComplete="current-password" required {...form.field('password')} />
 
-                    <div className="input-field">
-                        <label htmlFor="password">Password</label>
-                        <input
-                            type="password"
-                            name="password"
-                            id="password"
-                            minLength={6}
-                            value={formData.password}
-                            onChange={handleOnChange}
-                        />
-                    </div>
+                    <FormMessage type={form.message?.type}>{form.message?.text}</FormMessage>
 
                     <div className="form-btn">
-                        <input type="submit" value="Sign In" className="auth-btn" />
+                        <SubmitButton isBusy={form.isBusy} busyLabel="Signing in…">Sign In</SubmitButton>
                     </div>
 
                     <div className="oauth-separator">
@@ -118,17 +62,16 @@ function LoginPage() {
                     <div className="google-btn-wrapper">
                         <GoogleLogin
                             onSuccess={handleGoogleSuccess}
-                            onError={() => setFormMessage("Google sign in failed!")}
+                            onError={() => form.setMessage({ type: 'error', text: 'Google sign-in failed!' })}
                             text="signin_with"
                             shape="rectangular"
-                            width="100%"
                         />
                     </div>
                 </div>
 
                 <div className="form-footer">
-                    <p>Don't have an account? <Link to='/register' className="blue-redirect">Register here</Link></p>
-                    <p><Link to='/' className="form-redirect"><MoveLeft /><span>Back To Home</span></Link></p>
+                    <p>Don't have an account? <Link to="/register" className="blue-redirect">Register here</Link></p>
+                    <p><Link to="/" className="form-redirect"><MoveLeft /><span>Back To Home</span></Link></p>
                 </div>
             </form>
         </section>

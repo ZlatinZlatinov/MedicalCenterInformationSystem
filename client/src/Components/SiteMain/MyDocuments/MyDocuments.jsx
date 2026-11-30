@@ -1,141 +1,139 @@
-import { Activity } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback } from 'react';
+import { Activity, Download } from 'lucide-react';
+import { downloadDocument, getDocuments, uploadDocument } from '../../../services/documentService';
+import { useAsync } from '../../../Hooks/useAsync';
 import { useAuth } from '../../../Hooks/useAuth';
-import { uploadDocument } from '../../../services/documentService';
+import { useForm } from '../../../Hooks/useForm';
+import { useToast } from '../../../Hooks/useToast';
+import { required } from '../../../utils/validate';
+import AsyncState from '../../Common/AsyncState';
+import FormField from '../../Common/FormField';
+import FormMessage from '../../Common/FormMessage';
+import PageTitle from '../../Common/PageTitle';
+import SubmitButton from '../../Common/SubmitButton';
 
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
 
-function MyDocuments() {
-    const { authUserData } = useAuth();
-    const [formMessage, setFormMessage] = useState("Upload your documents here.");
-    const [formData, setFormData] = useState({
-        documentType: '',
-        documentName: '',
-        file: ''
-    });
+const TYPES = {
+    discharge_summary: 'Discharge Summary',
+    lab_result: 'Lab Result',
+    imaging_result: 'Imaging Result',
+    prescription: 'Prescription',
+    referral: 'Referral',
+    other: 'Other'
+};
 
-    function handleOnChange(e) {
-        const name = e.target.name;
-        const value = e.target.value;
+// The same list as the server
+const MIME_TYPES = [
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'image/png',
+    'image/jpeg'
+];
 
-        if (name !== 'file') {
-            setFormData(prev => ({
-                ...prev,
-                [name]: value
-            }));
-        } else {
-            setFormData(prev => ({
-                ...prev,
-                file: e.target.files[0]
-            }));
-        }
+function validate(values) {
+    const errors = required(values, { documentType: 'Document type' });
+
+    if (!values.file) {
+        errors.file = 'Choose a file.';
+    } else if (!MIME_TYPES.includes(values.file.type)) {
+        errors.file = 'Only PDF, DOCX, PNG and JPEG files are allowed.';
+    } else if (values.file.size > MAX_DOCUMENT_SIZE) {
+        errors.file = 'The document must be 10MB or smaller.';
     }
 
-    async function handleOnSubmit(e) {
-        e.preventDefault();
+    return errors;
+}
 
-        if (!formData.documentType) {
-            setFormMessage('Missing document name!');
-            return;
-        }
+function MyDocuments() {
+    const { authUserData: { accessToken } } = useAuth();
+    const { showError } = useToast();
 
-        if (!formData.file) {
-            setFormMessage('Missing file!');
-            return;
-        }
+    const load = useCallback(() => getDocuments(accessToken), [accessToken]);
+    const state = useAsync(load);
 
-        if (formData.file.size > MAX_DOCUMENT_SIZE) {
-            setFormMessage("Document size must be less than 10MB!");
-        }
-
+    const form = useForm({ documentName: '', documentType: '', file: null }, validate, async (values, element) => {
         const payload = new FormData();
+        Object.entries(values).forEach(([key, value]) => payload.append(key, value));
 
-        for (let key of Object.keys(formData)) {
-            payload.append(key, formData[key]);
-        }
+        await uploadDocument(payload, accessToken);
+        form.reset();
+        element.reset();
+        state.reload();
+        return 'Document uploaded successfully.';
+    });
 
+    async function handleDownload({ documentId, documentName }) {
         try {
-            setFormMessage('Loading...');
-            await uploadDocument(payload, authUserData.accessToken);
-            setFormMessage('Document uploaded succesfully!');
-
-            setFormData({
-                file: '',
-                documentName: '',
-                documentType: ''
-            });
-        } catch (err) {
-            console.error(err);
-            setFormMessage(err?.message);
+            const url = URL.createObjectURL(await downloadDocument(documentId, accessToken));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = documentName;
+            link.click();
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            showError(error.message);
         }
     }
 
     return (
         <section id="my-documents">
-            <form
-                id="upload-documents-from"
-                className="auth-form"
-                encType="multipart/form-data"
-                onSubmit={handleOnSubmit}>
+            <PageTitle title="My Documents" />
 
+            <div className="documents-list">
+                <h2>Uploaded documents</h2>
+                <AsyncState
+                    state={state}
+                    loadingText="Loading documents…"
+                    empty={<p>You have no documents yet. Use the form below to upload a lab result, a referral or another document.</p>}
+                >
+                    {(documents) => <ul>
+                        {documents.map((doc) => (
+                            <li key={doc.documentId} className="document-row">
+                                <div>
+                                    <p className="document-name">{doc.documentName}</p>
+                                    <p className="field-help">
+                                        {TYPES[doc.documentType] ?? 'Document'}
+                                        {doc.createdAt && `, ${new Date(doc.createdAt).toLocaleDateString('en-GB', { dateStyle: 'long' })}`}
+                                    </p>
+                                </div>
+                                <button type="button" className="icon-btn" aria-label={`Download ${doc.documentName}`} onClick={() => handleDownload(doc)}>
+                                    <Download size={24} />
+                                </button>
+                            </li>
+                        ))}
+                    </ul>}
+                </AsyncState>
+            </div>
+
+            <form id="upload-documents-from" className="auth-form" onSubmit={form.handleSubmit} noValidate>
                 <div className="form-header">
-                    <p className="form-logo">
-                        <Activity className="activity" />
-                    </p>
+                    <p className="form-logo"><Activity className="activity" /></p>
                     <h2 className="form-heading">Upload Documents</h2>
-                    <span>{formMessage}</span>
                 </div>
 
                 <div className="form-fields">
-                    {/* Document Name */}
-                    <div className="input-field">
-                        <label htmlFor="documentName">Document Name</label>
-                        <input
-                            type="text"
-                            name="documentName"
-                            id="documentName"
-                            placeholder='Optional'
-                            value={formData.documentName}
-                            onChange={handleOnChange}
-                        />
-                    </div>
+                    <FormField label="Document Name (optional)" maxLength={255} {...form.field('documentName')} />
 
-                    {/*Document Type*/}
-                    <div className="input-field">
-                        <label htmlFor="documentType">Document Type</label>
-                        <select
-                            name="documentType"
-                            id="documentType"
-                            value={formData.documentType}
-                            required
-                            onChange={handleOnChange}
-                        >
-                            {/*'discharge_summary', 'lab_result', 'imaging_result', 'prescription', 'referral', 'other'*/}
-                            <option selected>--Choose One--</option>
-                            <option value="discharge_summary">Discharge Summary</option>
-                            <option value="lab_result">Lab Result</option>
-                            <option value="imaging_result">Imaging result</option>
-                            <option value="prescription">Prescription</option>
-                            <option value="referral">Referral</option>
-                            <option value="other">Other</option>
-                        </select>
-                    </div>
+                    <FormField as="select" label="Document Type" required {...form.field('documentType')}>
+                        <option value="">--Choose One--</option>
+                        {Object.entries(TYPES).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                    </FormField>
 
-                    {/* Document */}
-                    <div className="input-field">
-                        <label htmlFor="file">Document</label>
-                        <input
-                            type="file"
-                            name="file"
-                            id="file"
-                            accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,image/.png,image.jpg"
-                            onChange={handleOnChange}
-                        />
-                    </div>
+                    <FormField
+                        {...form.field('file')}
+                        value={undefined}
+                        label="Document"
+                        type="file"
+                        accept={MIME_TYPES.join(',')}
+                        help="PDF, DOCX, PNG or JPEG, up to 10MB"
+                        required
+                    />
 
-                    {/* Form Button */}
+                    <FormMessage type={form.message?.type}>{form.message?.text}</FormMessage>
+
                     <div className="form-btn">
-                        <input type="submit" value="Upload" className="auth-btn" />
+                        <SubmitButton isBusy={form.isBusy} busyLabel="Uploading…">Upload</SubmitButton>
                     </div>
                 </div>
             </form>
