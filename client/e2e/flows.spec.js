@@ -44,7 +44,6 @@ test.describe('doctors', () => {
     });
 });
 
-// Written before the logic: todo 9.10.4. Playwright reports when they start to pass; then change test.fail to test.
 test.describe('schedule of a doctor', () => {
     const WEEK = {
         duration: 45, isFree: false, price: '35.00',
@@ -56,7 +55,7 @@ test.describe('schedule of a doctor', () => {
 
     test.beforeEach(({ signIn }) => signIn('doctor'));
 
-    test.fail('AC-5 a doctor sees the saved hours, not the defaults', async ({ page, mockApi }) => {
+    test('AC-5 a doctor sees the saved hours, not the defaults', async ({ page, mockApi }) => {
         await mockApi('/api/doctor/schedule', { json: WEEK });
         await page.goto('/schedule');
         const monday = page.getByRole('group', { name: 'Monday' });
@@ -66,18 +65,75 @@ test.describe('schedule of a doctor', () => {
         await expect(page.getByLabel('Appointment Duration')).toHaveValue('45');
     });
 
-    test.fail('AC-5 a doctor without a saved schedule is told so', async ({ page, mockApi }) => {
+    test('AC-5 a doctor without a saved schedule is told so', async ({ page, mockApi }) => {
         await mockApi('/api/doctor/schedule', { json: { weekDays: [] } });
         await page.goto('/schedule');
         await expect(page.getByRole('group', { name: 'Monday' }).getByLabel('Start Time')).toHaveValue('09:00');
         await expect(page.getByText('You have no saved schedule yet.')).toBeVisible();
     });
 
-    test.fail('AC-5 a schedule that cannot be loaded shows a sentence and Try again', async ({ page, mockApi }) => {
+    test('AC-5 a schedule that cannot be loaded shows a sentence and Try again', async ({ page, mockApi }) => {
         await mockApi('/api/doctor/schedule', { abort: true });
         await page.goto('/schedule');
         await expect(page.getByRole('alert').getByText('We could not reach MediCare.')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    });
+
+    test('AC-5 a schedule that cannot be loaded cannot be overwritten, and Try again loads it', async ({ page, mockApi }) => {
+        await mockApi('/api/doctor/schedule', { status: 500, json: { message: 'SELECT' } });
+        await page.goto('/schedule');
+        await expect(page.getByRole('alert').getByText('The schedule could not be loaded')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+
+        await mockApi('/api/doctor/schedule', { json: WEEK });
+        await page.getByRole('button', { name: 'Try again' }).click();
+        await expect(page.getByRole('group', { name: 'Monday' }).getByLabel('Start Time')).toHaveValue('10:00');
+    });
+
+    test('AC-5 the whole week is sent: working days with times, days off without', async ({ page, mockApi }) => {
+        await mockApi('/api/doctor/schedule', { json: WEEK });
+        await page.goto('/schedule');
+        const day = (name) => page.getByRole('group', { name });
+        await expect(day('Tuesday').getByLabel('Working day')).not.toBeChecked();
+        await expect(day('Tuesday').getByLabel('Start Time')).toHaveCount(0);
+
+        // The times of a day off are not checked
+        await day('Monday').getByLabel('Start Time').fill('');
+        await day('Monday').getByLabel('Working day').uncheck();
+        await day('Sunday').getByLabel('Working day').check();
+        await day('Sunday').getByLabel('End Time').fill('12:30');
+
+        const sent = page.waitForRequest((request) => request.method() === 'POST');
+        await page.getByRole('button', { name: 'Save' }).click();
+        const off = (dayOfWeek) => ({ dayOfWeek, isAvailable: false, startTime: null, endTime: null });
+        expect((await sent).postDataJSON()).toEqual({
+            duration: 45, isFree: false, price: '35.00',
+            weekDays: [
+                ...['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map(off),
+                { dayOfWeek: 'Saturday', isAvailable: true, startTime: '08:00', endTime: '12:00' },
+                { dayOfWeek: 'Sunday', isAvailable: true, startTime: '09:00', endTime: '12:30' }
+            ]
+        });
+    });
+
+    test('AC-5 a saved duration that is not in the list is shown as it is', async ({ page, mockApi }) => {
+        await mockApi('/api/doctor/schedule', { json: { ...WEEK, duration: 20 } });
+        await page.goto('/schedule');
+        await expect(page.getByLabel('Appointment Duration')).toHaveValue('20');
+        await expect(page.getByLabel('Appointment Duration').locator('option:checked')).toHaveText('20 minutes');
+    });
+
+    test('the form keeps its width on a wide screen', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto('/schedule');
+        await expect.poll(async () => (await page.locator('#doc-schedule-form').boundingBox())?.width).toBe(540);
+    });
+
+    test('a doctor who is not approved is told so before filling in the form', async ({ page, mockApi }) => {
+        await mockApi('/api/doctor/schedule', { status: 403, json: { message: 'Your doctor profile has not been approved yet' } });
+        await page.goto('/schedule');
+        await expect(page.getByText('Your doctor profile has not been approved yet')).toBeVisible();
+        await expect(page.getByText('You have no saved schedule yet.')).toHaveCount(0);
     });
 
     test('the message of a refused schedule is shown, and a wrong price is not sent', async ({ page, mockApi }) => {

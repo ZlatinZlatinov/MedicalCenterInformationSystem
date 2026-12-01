@@ -9,6 +9,11 @@ export function createSchedule(payload, accessToken) {
     });
 }
 
+// The saved week of the signed-in doctor
+export function getOwnSchedule(accessToken) {
+    return request(`${END_POINT}/schedule`, { token: accessToken, failMessage: 'The schedule could not be loaded' });
+}
+
 export function getAllDoctors(department, specialty) {
     const params = new URLSearchParams();
 

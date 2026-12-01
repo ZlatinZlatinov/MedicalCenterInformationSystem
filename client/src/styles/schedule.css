@@ -1,3 +1,9 @@
+/* As wide as the form it loads */
+#doc-schedule .async-state {
+    width: 100%;
+    max-width: 540px;
+}
+
 #doc-schedule-form {
     max-width: 540px;
     min-width: 0;
