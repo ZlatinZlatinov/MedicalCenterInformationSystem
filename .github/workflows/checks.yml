@@ -1,0 +1,30 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: Structure of the documents and secret scan
+        run: npm run check
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci
+
+      # The client tests are not here yet: the contrast tests fail on purpose (todo 9.11)
+      - name: Server tests
+        run: npm test --prefix server
