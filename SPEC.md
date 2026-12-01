@@ -62,6 +62,13 @@ Medical Center Information System
 
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
+- Stack: React 19, React Router 7, Vite, plain CSS. Colours, spacing, font sizes, radii and shadows are tokens in `client/src/styles/variables.css`; `client/test/tokens.test.js` fails on raw values elsewhere. Breakpoints: 640, 900, 1200 px.
+- Public screens: home `/`, about `/about`, contact `/contact`, login `/login`, register `/register`, verify email `/verify-email`, doctors `/doctors`, doctor details and booking calendar `/doctors/:doctorId`.
+- Signed-in screens: dashboard by role `/dashboard`, appointments `/upcomming-appointments`, documents `/my-documents`, doctor application `/become-a-doctor`, symptom assistant `/symptom-assistant`.
+- Role screens: schedule `/schedule` (doctor), staff `/manage-staff` (administrator).
+- States: lists use one component for loading, empty and error with "Try again" (`Components/Common/AsyncState.jsx`); success is a toast or a message. Errors are sentences, made in `client/src/services/http.js`.
+- Symptom assistant: shows that it is thinking, labels the answer as an automatic suggestion, and says when keyword matching answered instead of the model.
+- Accessibility: the target is WCAG 2.2 AA. The main flow works with the keyboard alone. Text contrast does not meet it yet (see Spec vs result). Evidence: `docs/UI.md`.
 
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
@@ -79,28 +86,26 @@ Authorization lives in the service layer: every protected service function recei
 and checks it with helpers from `server/src/services/authorization.js`, so the MCP server gets the same rules as HTTP.
 Route guards in `server/src/middlewares/guard.js` remain only as an early first line.
 
+Where the code does not match this layering:
+- `POST /api/auth/register` in `server/src/controllers/authController.js`: the route handler itself refuses a duplicate email (409), creates the user and the token, and sends the email. These rules belong in `authService.js`.
+- Service errors carry an HTTP `statusCode` (`server/src/utils/errors.js`), although a service should know nothing about HTTP. The MCP server reads it too, to decide which messages the client may see.
+
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
      Say who acts, what they see, and what must be true in the database. -->
-- [AC-1] A patient who attempts to book an appointment with a doctor during an already reserved time slot sees an error message "Time slot
-    is already booked", and no new row appears in the Appointments table.
+- [AC-1] A patient who attempts to book an appointment with a doctor during an already reserved time slot sees an error message "Time slot is already booked", and no new row appears in the Appointments table.
 - [AC-2] A guest user who navigates to /dashboard without authenticating lands on /login instead.
-- [AC-3] An administrator who clicks "Approve" on a pending doctor registration sees the doctor listed as active in the UI, and isActive
-    is set to true in the Doctors table.
-- [AC-4] A patient who cancels their upcoming appointment sees it disappear from their upcoming appointments list, and its status updates
-    to cancelled in the Appointments table.
-- [AC-5] A doctor who configures a weekly working schedule with specific start and end times sees those time slots rendered on their
-    schedule view, and corresponding records are created in the DoctorSchedules table. 
-- [AC-6] A user who registers with email and password receives a verification token, and upon clicking the verification link sees a
-    success message while isVerified becomes true in the Users table.
+- [AC-3] An administrator who clicks "Approve" on a pending doctor registration sees the doctor listed as active in the UI, and isActive is set to true in the Doctors table.
+- [AC-4] A patient who cancels their upcoming appointment sees it disappear from their upcoming appointments list, and its status updates to cancelled in the Appointments table.
+- [AC-5] A doctor who configures a weekly working schedule with specific start and end times sees those time slots rendered on their schedule view, and corresponding records are created in the DoctorSchedules table.
+- [AC-6] A user who registers with email and password receives a verification token, and upon clicking the verification link sees a success message while isVerified becomes true in the Users table.
 - [AC-7] An authenticated user who invokes the MCP tool list_doctors receives a JSON array of all active doctors matching the database records without hitting the HTTP layer.
 - [AC-8] A patient who submits a symptom description to the symptom assistant receives a suggested specialty that exists in the Specialties table, and one row without symptoms or user ID is added to triage_logs.
 
 ### Slice 1: sign-in and doctors list
-- [AC-9] A visitor who opens /doctors/:id and tries to book an appointment without signing in is promted a message to login.
-- [AC-10] After signing in with a seeded patient account, /doctors shows the seeded doctors, each with their name, specialty, department,
-    and profile picture.
+- [AC-9] A visitor who opens /doctors/:id and tries to book an appointment without signing in is shown a message that asks them to log in.
+- [AC-10] After signing in with a seeded patient account, /doctors shows the seeded doctors, each with their name, specialty, department, and profile picture.
 - [AC-11] Deleting one doctor row in the database and reloading /doctors removes that doctor card from the screen.
 
 ### Slice 2: symptom assistant
@@ -117,11 +122,59 @@ Route guards in `server/src/middlewares/guard.js` remain only as an early first 
 - [AC-20] An MCP client that sends any message, including invalid JSON, sees only JSON-RPC lines on stdout, and the server keeps running.
 - [AC-21] A patient who calls list_my_appointments sees only their own upcoming appointments.
 
+### Slice 4: user interface
+- [AC-22] A patient who uses only the keyboard can sign in, book a free slot, cancel it and sign out, and the focused element is visible at each step.
+- [AC-23] A visitor at 320, 380, 768 or 1280 px sees no horizontal scrollbar on any page.
+- [AC-24] A visitor below 900 px opens the menu with the Menu button, and Esc closes it and returns focus to the button.
+- [AC-25] A user whose request fails sees a readable sentence and a "Try again" button, never the 404 page or raw JSON.
+- [AC-26] Every page has one h1, its own title and no axe violations of WCAG 2.2 A or AA.
+- [AC-32] A patient who cancels an appointment is asked to confirm first, and choosing No changes nothing.
+- [AC-33] A user who refreshes the page stays signed in until the token expires.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
-| Criterion | Test |
-| --- | --- |
-| AC-1 |  |
+Titles of tests contain the id. Server tests run with `npm test`, files in `client/e2e/` with `npm run test:e2e` (real browser, API mocked).
+
+| Criterion | Test | What it proves |
+| --- | --- | --- |
+| AC-1 | `server/test/appointmentsService.test.js`, `appointmentsRoute.test.js`; `client/e2e/booking.spec.js` | 409 and no row, also in a race; the message on screen |
+| AC-2 | `client/e2e/shell.spec.js` | The redirect |
+| AC-3 | `client/e2e/states.spec.js` | The screen only; `isActive` is not checked |
+| AC-4 | `server/test/appointmentsService.test.js`; `client/e2e/states.spec.js` | The new status; the row leaves the list |
+| AC-5 | none | Not implemented completely |
+| AC-6 | `client/e2e/states.spec.js` | The screen only; the token and `isVerified` are not checked |
+| AC-7 | `server/test/mcpTools.test.js`, `doctorService.test.js` | The tool returns the service result; only active doctors |
+| AC-8 | `server/test/aiTriageService.test.js`, `modelClient.test.js`, `triageRoute.test.js` | The suggestion and the log row, with a fake client |
+| AC-9 | `client/e2e/booking.spec.js` | The message, and the return to the doctor after the login |
+| AC-10 | none | |
+| AC-11 | none | |
+| AC-12 | `server/test/aiTriageService.test.js`, `modelClient.test.js`, `triageRules.test.js`, `triageRoute.test.js` | The fallback and its stored reason |
+| AC-13 | `server/test/aiTriageService.test.js`, `triageRules.test.js` | An unknown specialty is never returned |
+| AC-14 | `server/test/triageRoute.test.js`, `aiTriageService.test.js` | 401, model not called |
+| AC-15 | `server/test/triageRules.test.js`, `aiTriageService.test.js` | Emergency found, model not called |
+| AC-16 | `server/test/mcpTools.test.js` | Error result, no row |
+| AC-17 | `server/test/mcpTools.test.js`, `appointmentsService.test.js` | Error result, status unchanged |
+| AC-18 | `server/test/mcpActor.test.js`, `mcpTools.test.js` | Refused tokens, no service runs |
+| AC-19 | `server/test/appointmentsService.test.js`, `appointmentsRoute.test.js`, `mcpTools.test.js` | 400 and 404 over HTTP, error results over MCP |
+| AC-20 | `server/test/mcpProtocol.test.js`, `mcpStdio.test.js` | Only JSON-RPC on stdout, in the real process |
+| AC-21 | `server/test/mcpTools.test.js` | Only the user's own appointments |
+| AC-22 | `client/e2e/booking.spec.js`, `shell.spec.js`; `client/test/tokens.test.js` | The whole flow without a mouse; visible focus |
+| AC-23 | `client/e2e/pages.spec.js`, `booking.spec.js` | Four widths on every page, and the open calendar |
+| AC-24 | `client/e2e/shell.spec.js` | Opening, Esc, focus, click outside |
+| AC-25 | `client/e2e/states.spec.js`; `client/test/tokens.test.js` | Sentence and "Try again"; no `alert()` |
+| AC-26 | `client/e2e/pages.spec.js`, `booking.spec.js`; `client/test/tokens.test.js` | Passes except the contrast tests, which fail |
+| AC-32 | `client/e2e/states.spec.js` | No changes nothing, Yes cancels |
+| AC-33 | `client/e2e/shell.spec.js` | Refresh, expired token, unreadable token |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
+State on 2026-12-01.
+
+- Passed: AC-1, AC-2, AC-4, AC-7 to AC-9, AC-12 to AC-25, AC-32 and AC-33 have passing tests.
+- Missed, AC-5: the schedule is saved, but the doctor cannot see it afterwards, and saving twice adds rows. Left for later.
+- Missed, AC-26: the contrast of the brand colours is 3.64 (blue), 2.85 (orange), 2.06 (green) and 3.99 (grey text) against 4.5. The author kept these colours on purpose; the contrast tests stay and fail. A theme switcher with a high contrast theme is planned.
+- Not proven: AC-10 and AC-11 have no test. For AC-3 and AC-6 only the screen is tested; the change in the database is not.
+- Reinterpreted: browser tests run against a mocked API, so AC-2, AC-3, AC-6 and the screen part of AC-1, AC-4 and AC-9 do not use a real server or database.
+- Reinterpreted, AC-5: the agent built saving a schedule and left out showing it.
+- Missed at first and fixed later: cancelling did not check the owner; the "not in the past" rule was only in the controller; any minute could be booked, so appointments could overlap; inactive doctors could be booked; a failed cancellation was shown as successful; any failure in the doctors pages showed the 404 page; booking was impossible with the keyboard.
+- Changed in this spec: AC-7 uses the name `list_doctors`; AC-8 says what is stored; AC-12 to AC-15 were added with the symptom assistant, AC-16 to AC-21 with the MCP server, AC-22 to AC-26, AC-32 and AC-33 with the interface. AC-27 to AC-31 are reserved for the chat panel, which does not exist yet.
