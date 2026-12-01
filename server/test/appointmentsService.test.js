@@ -137,6 +137,13 @@ test('a failed email does not fail the booking', async () => {
     assert.equal((await bookAppointment(PATIENT, BOOKING)).id, 7);
 });
 
+// The doctor changed the duration after somebody booked 08:30: slots of 60 minutes now start at 08:00 and 09:00
+test('a slot that overlaps a booked appointment is not offered', { todo: 'todo 10.10' }, async () => {
+    Appointments.findAll.mock.mockImplementation(async () => [{ appointmentTime: '08:30:00', duration: 60 }]);
+    const { availableSlots } = await getAvailableSlots(1, '2026-12-07');
+    assert.deepEqual(availableSlots.map(({ time }) => time), ['10:00:00', '11:00:00']);
+});
+
 test('available slots leave out booked ones', async () => {
     const { availableSlots, bookedSlots } = await getAvailableSlots(1, '2026-12-07');
     assert.deepEqual(availableSlots.map((s) => s.time), ['08:00:00', '09:00:00', '10:00:00']);
