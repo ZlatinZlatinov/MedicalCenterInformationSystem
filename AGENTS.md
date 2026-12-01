@@ -9,8 +9,10 @@ MediCare is a comprehensive medical center information system that manages appoi
 ## Commands
 <!-- How to install, run, test. Keep these exact and working. -->
 - Install: npm install, in `client/` and in `server/` (the root has only scripts)
-- Run: npm start
-- Test: npm test (server and client, no browser); npm run test:e2e (Playwright and axe; the API is mocked in `client/e2e/app.js`)
+- Run: npm start (server); npm run dev:server and npm run dev:client in two terminals for development
+- Database: npm run db:migrate and npm run seed:db, in `server/`
+- Test: npm test (server and client, no browser); npm run test:e2e (Playwright and axe; the API is mocked in `client/e2e/app.js`). The contrast tests fail on purpose (author's decision, todo 9.11): do not fix colours or change these tests
+- Checks: npm run check (must be 32/32)
 - Coverage: npm run coverage (not set up yet: phase 8)
 - MCP server: npm run --silent mcp
 
@@ -25,6 +27,10 @@ Requests arrive two ways and both end in the same place:
 
 - HTTP route handler → service → data access → database
 - MCP tool → **the same service** → data access → database
+
+Routes: `server/src/config/routes.js`, `server/src/controllers/`. MCP tools: `mcp-server/tools.js`. Services: `server/src/services/`.
+Data access: the Sequelize models in `server/src/models/`. Schema: numbered migrations in `server/src/migrations/`.
+Known exceptions are listed under Architecture in `SPEC.md`: do not add new ones.
 
 A route handler reads the request and turns a result into a status code. A service holds the
 rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL. An MCP tool
@@ -53,7 +59,9 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## Tests and coverage
 - Every acceptance criterion in `SPEC.md` has an id like `AC-3`, and a test whose title contains that id.
-- The coverage gate runs in CI: 100% of the service layer, 80% overall.
+- The coverage gate: 100% of the service layer, 80% overall. Not in CI yet: phase 8.
+- CI (`.github/workflows/checks.yml`) runs the checks and the server tests.
+- A new or changed criterion also changes the traceability table in `SPEC.md`.
 - A test is evidence. Changing a test so the code passes destroys the evidence.
 
 ## Always ask before
