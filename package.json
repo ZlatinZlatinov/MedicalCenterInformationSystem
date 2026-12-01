@@ -5,6 +5,9 @@
   "description": "Root scripts of MediCare. The code is in client/, server/ and mcp-server/.",
   "scripts": {
     "start": "npm start --prefix server",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "check": "node checks/ex2.mjs",
     "test": "npm test --prefix server && npm test --prefix client",
     "test:e2e": "npm run test:e2e --prefix client",
     "mcp": "node mcp-server/server.js"
