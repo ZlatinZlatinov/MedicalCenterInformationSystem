@@ -13,7 +13,8 @@ MediCare is a comprehensive medical center information system that manages appoi
 - Database: npm run db:migrate and npm run seed:db, in `server/`
 - Test: npm test (server and client, no browser); npm run test:e2e (Playwright and axe; the API is mocked in `client/e2e/app.js`). The contrast tests fail on purpose (author's decision, todo 9.11): do not fix colours or change these tests
 - Checks: npm run check (must be 32/32)
-- Coverage: npm run coverage (not set up yet: phase 8)
+- Coverage: npm run coverage (server and browser tests, about 2 minutes); npm run coverage:server (services only, no browser). It leaves out the axe contrast tests
+- Database tests: npm run test:db (a local MySQL database whose name ends in `_test`, from `TEST_DB_*`; it is emptied)
 - MCP server: npm run --silent mcp
 
 ## Conventions
@@ -59,8 +60,10 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## Tests and coverage
 - Every acceptance criterion in `SPEC.md` has an id like `AC-3`, and a test whose title contains that id.
-- The coverage gate: 100% of the service layer, 80% overall. Not in CI yet: phase 8.
-- CI (`.github/workflows/checks.yml`) runs the checks and the server tests.
+- The coverage gate (`server/coverage.mjs`, also in CI): 100% of lines, branches and functions of each file in the service layer, 80% overall.
+- CI (`.github/workflows/checks.yml`) runs the checks, the server tests, the coverage gate and the database tests.
+- Tests use `node:test` and replace models with `mock.method`; `server/test/setup.js` is required first; routes are tested with `server/test/helpers/app.js`.
+- `todo` and `test.fail` mark tests written before their code (AC-5, todo 9.10; phase 10). When the code exists, remove the mark; do not change the assertion.
 - A new or changed criterion also changes the traceability table in `SPEC.md`.
 - A test is evidence. Changing a test so the code passes destroys the evidence.
 

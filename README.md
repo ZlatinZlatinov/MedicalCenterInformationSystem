@@ -177,8 +177,7 @@ MedicalCenterInformationSystem/
     │   │   ├── adminController.js
     │   │   ├── documentController.js
     │   │   ├── internalController.js
-    │   │   ├── triageController.js
-    │   │   └── userController.js   # not mounted
+    │   │   └── triageController.js
     │   ├── integrations/  # The model provider
     │   ├── migrations/    # Numbered migrations
     │   ├── services/      # Business logic
@@ -219,6 +218,8 @@ MedicalCenterInformationSystem/
     │   │   └── blacklist.js
     │   └── constants/     # Server-side constants
     ├── test/              # Server tests
+    ├── test-db/           # Tests on a real MySQL database
+    ├── coverage.mjs       # Coverage and its gate
     ├── uploads/           # Uploaded files directory
     ├── package.json
     └── index.js           # Application entry point
@@ -228,7 +229,7 @@ MedicalCenterInformationSystem/
 
 Before you begin, ensure you have the following installed:
 
-- **Node.js** (v22.12 or higher; developed on v24)
+- **Node.js** (v22.18 or higher; developed on v24)
 - **npm** (comes with Node.js)
 - **MySQL** (v8.0 or higher)
 - **Git** (for cloning the repository)
@@ -475,15 +476,27 @@ Tool results reach the model of the MCP client, so use demo data only.
 
 ## Tests and Checks
 
-Run from the root folder. No test needs a database, a mail server or a model key.
+Run from the root folder. Only `test:db` needs a database; no test needs a mail server or a model key.
 
 | Command | What it runs |
 | --- | --- |
 | `npm test` | Server tests, then client token tests |
 | `npm run test:e2e` | Browser tests with Playwright and axe, API mocked |
+| `npm run coverage` | Server and browser tests; fails under 100 % for a service or 80 % overall. Report: `coverage/report/index.html` |
+| `npm run coverage:server` | The same for the server only, without a browser |
+| `npm run test:db` | Migrations, seed and rules on a real MySQL database |
 | `npm run check` | Structural checks of `SPEC.md` and the repository |
 
-The contrast tests of the client fail on purpose: the brand colours are kept until a high contrast theme exists. Server tests and the checks also run in GitHub Actions (`.github/workflows/checks.yml`).
+The contrast tests of the client fail on purpose: the brand colours are kept until a high contrast theme exists. The checks, the server tests, the coverage and the database tests also run in GitHub Actions (`.github/workflows/checks.yml`).
+
+Tests marked `todo` (server) or `test.fail` (browser) describe what is not implemented yet. They do not fail the run.
+
+`test:db` **deletes everything** in the database it uses. It accepts only a database on this machine whose name ends in `_test`, for example:
+
+```bash
+docker run --rm -d --name medicare-test-db -p 3307:3306 -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATABASE=medicare_test mysql:8.0
+TEST_DB_PORT=3307 TEST_DB_USER=root TEST_DB_NAME=medicare_test npm run test:db
+```
 
 ## Database Models
 
