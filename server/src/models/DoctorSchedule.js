@@ -45,7 +45,15 @@ const DoctorSchedule = sequelize.define('doctors_schedule', {
 }, {
     tableName: 'doctors_schedule',
     timestamps: true,
-    underscored: true
+    underscored: true,
+    indexes: [
+        // One record per doctor and day (migration 013)
+        {
+            unique: true,
+            fields: ['day_of_week', 'doctor_id'],
+            name: 'unique_doctor_schedule_day'
+        }
+    ]
 });
 
 module.exports = DoctorSchedule;
