@@ -25,7 +25,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 - [x] **Loading.** Something tells the user the app is working, within about 100 ms.
   - how I checked: `client/e2e/states.spec.js` for the lists: loading is not shown as empty. The 100 ms were not measured.
 - [x] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
-  - how I checked: `client/e2e/states.spec.js`: each list says what to do when it is empty.
+  - how I checked: `client/e2e/states.spec.js`: each list says what to do when it is empty; `flows.spec.js`: a doctor without a schedule is told so.
 - [x] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
   - how I checked: `client/e2e/states.spec.js`: a sentence and "Try again", no technical text, no `alert()` (`client/test/tokens.test.js`).
 - [x] **Success.** The user can see that what they did took effect, without reloading the page to find out.

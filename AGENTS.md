@@ -63,7 +63,7 @@ that talks to the database directly is a second, unguarded way into your data: n
 - The coverage gate (`server/coverage.mjs`, also in CI): 100% of lines, branches and functions of each file in the service layer, 80% overall.
 - CI (`.github/workflows/checks.yml`) runs the checks, the server tests, the coverage gate and the database tests.
 - Tests use `node:test` and replace models with `mock.method`; `server/test/setup.js` is required first; routes are tested with `server/test/helpers/app.js`.
-- `todo` and `test.fail` mark tests written before their code (AC-5, todo 9.10; phase 10). When the code exists, remove the mark; do not change the assertion.
+- `todo` (server) and `test.fail` (browser) mark tests written before their code (now only phase 10). When the code exists, remove the mark; do not change the assertion.
 - A new or changed criterion also changes the traceability table in `SPEC.md`.
 - A test is evidence. Changing a test so the code passes destroys the evidence.
 

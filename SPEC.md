@@ -132,7 +132,7 @@ Where the code does not match this layering:
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
-Titles of tests contain the id; `server/test/traceability.test.js` fails if one is missing. Server tests run with `npm test` (models replaced), files in `server/test-db/` with `npm run test:db` (real MySQL), files in `client/e2e/` with `npm run test:e2e` (real browser, API mocked). A test marked `todo` or `test.fail` was written before its code and proves nothing yet.
+Titles of tests contain the id; `server/test/traceability.test.js` fails if one is missing. Server tests run with `npm test` (models replaced), files in `server/test-db/` with `npm run test:db` (real MySQL), files in `client/e2e/` with `npm run test:e2e` (real browser, API mocked). A test marked `todo` was written before its code and proves nothing yet.
 
 | Criterion | Test | What it proves |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ Titles of tests contain the id; `server/test/traceability.test.js` fails if one 
 | AC-2 | `client/e2e/shell.spec.js` | The redirect |
 | AC-3 | `server/test/doctorService.test.js`, `doctorRoute.test.js`; `server/test-db/rules.test.js`; `client/e2e/states.spec.js` | `isActive` and the role change, only for an administrator; the screen |
 | AC-4 | `server/test/appointmentsService.test.js`, `otherRoutes.test.js`; `server/test-db/rules.test.js`; `client/e2e/states.spec.js` | The new status; the row leaves the list |
-| AC-5 | `server/test/doctorSchedule.test.js`, `doctorRoute.test.js`; `server/test-db/schedule.test.js`; `client/e2e/flows.spec.js` | Saving only. Reading, saving again and the view have tests marked `todo` or `test.fail`: not implemented |
+| AC-5 | `server/test/doctorSchedule.test.js`, `doctorRoute.test.js`; `server/test-db/schedule.test.js`; `client/e2e/flows.spec.js` | Saving and reading, only for the approved doctor; a new week replaces the old one in one transaction; one record for each day in the database; the saved hours on screen |
 | AC-6 | `server/test/authService.test.js`, `authRoute.test.js`, `models.test.js`; `server/test-db/rules.test.js`; `client/e2e/states.spec.js`, `flows.spec.js` | The token, its 24 hours, `isVerified`, used once; the screens |
 | AC-7 | `server/test/mcpTools.test.js`, `doctorService.test.js` | The tool returns the service result; only active doctors |
 | AC-8 | `server/test/aiTriageService.test.js`, `modelClient.test.js`, `triageRoute.test.js`; `server/test-db/rules.test.js`; `client/e2e/flows.spec.js` | The suggestion and the log row, with a fake client; the label on screen |
@@ -169,12 +169,12 @@ Titles of tests contain the id; `server/test/traceability.test.js` fails if one 
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
 State on 2026-12-01.
 
-- Passed: AC-1 to AC-4, AC-6 to AC-25, AC-32 and AC-33 have passing tests without a database. The database tests (`npm run test:db`) ran on MySQL 8 on 2026-12-01: all pass, except four `todo` tests of AC-5. Their first run found that the model of documents named a column that the migrations do not create; it is fixed.
-- Coverage (`npm run coverage`): every file in `server/src/services/` 100 % of lines, branches and functions; server, MCP server and client together 95 % of lines, 89 % of branches, 94 % of functions. Not counted: migrations, the seed and `dbSync.js`.
-- Missed, AC-5: the schedule is saved, but the doctor cannot see it afterwards, and saving twice adds rows. The tests of the missing part are written and wait for it (todo 9.10).
+- Passed: AC-1 to AC-25, AC-32 and AC-33 have passing tests without a database. The database tests (`npm run test:db`) ran on MySQL 8 on 2026-12-01, with migration 013 and the tests of AC-5: all 23 pass. Their first run found that the model of documents named a column that the migrations do not create; it is fixed.
+- Coverage (`npm run coverage`): every file in `server/src/services/` 100 % of lines, branches and functions; server, MCP server and client together 95 % of lines, 90 % of branches, 94 % of functions. Not counted: migrations, the seed and `dbSync.js`.
 - Missed, AC-26: the contrast of the brand colours is 3.64 (blue), 2.85 (orange), 2.06 (green) and 3.99 (grey text) against 4.5. The author kept these colours on purpose; the contrast tests stay and fail. A theme switcher with a high contrast theme is planned.
 - Known problems, each with a test marked `todo`: todo list, phase 10.
 - Reinterpreted: browser tests run against a mocked API and server tests against replaced models, so no test uses the screen, the server and the database together.
-- Reinterpreted, AC-5: the agent built saving a schedule and left out showing it.
+- Reinterpreted, AC-5: the "time slots" of the schedule view are the start and end of each day, in the form that changes them. The agent first built saving and left out showing it; saving twice added rows. Both are fixed.
+- Known problem: after a doctor changes the duration or the start of a day, a free slot may overlap an appointment that is already booked (todo 10.10).
 - Missed at first and fixed later: cancelling did not check the owner; the "not in the past" rule was only in the controller; any minute could be booked, so appointments could overlap; inactive doctors could be booked; a failed cancellation was shown as successful; any failure in the doctors pages showed the 404 page; booking was impossible with the keyboard; linking a Google account kept the password of an unverified local account, so somebody who had registered another's email could sign in to it; approving a doctor answered 400 when only the email failed; on a database built by the migrations no document could be read or saved, because the model named another column.
 - Changed in this spec: AC-7 uses the name `list_doctors`; AC-8 says what is stored; AC-12 to AC-15 were added with the symptom assistant, AC-16 to AC-21 with the MCP server, AC-22 to AC-26, AC-32 and AC-33 with the interface. AC-27 to AC-31 are reserved for the chat panel, which does not exist yet.

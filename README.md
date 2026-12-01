@@ -57,7 +57,7 @@ A full-stack web application for managing medical center operations, including a
   - Appointment duration settings
   - Free and paid appointment options
   - Schedule availability toggling
-  - Known gap: a saved schedule cannot be viewed yet
+  - Viewing and changing the saved week
 
 - **Admin Dashboard**
   - List of doctors with filters
@@ -418,7 +418,8 @@ All paths start with `/api`. Protected routes need `Authorization: Bearer <token
 | `GET /doctor/:doctorId` | One doctor | Anyone |
 | `GET /doctor/:doctorId/schedule` | Free slots on a `date` (YYYY-MM-DD) | Anyone |
 | `POST /doctor/register` | Applies to become a doctor, with a picture | Signed-in user |
-| `POST /doctor/schedule` | Saves a weekly schedule | Approved doctor |
+| `GET /doctor/schedule` | The saved weekly schedule of the signed-in doctor | Approved doctor |
+| `POST /doctor/schedule` | Saves a weekly schedule; replaces the old one | Approved doctor |
 | `PATCH /doctor/:doctorId/approve` | Approves a doctor | Administrator |
 | `PATCH /doctor/:doctorId/decline` | Declines a doctor | Administrator |
 
@@ -489,7 +490,7 @@ Run from the root folder. Only `test:db` needs a database; no test needs a mail 
 
 The contrast tests of the client fail on purpose: the brand colours are kept until a high contrast theme exists. The checks, the server tests, the coverage and the database tests also run in GitHub Actions (`.github/workflows/checks.yml`).
 
-Tests marked `todo` (server) or `test.fail` (browser) describe what is not implemented yet. They do not fail the run.
+Tests marked `todo` describe what is not implemented yet. They do not fail the run.
 
 `test:db` **deletes everything** in the database it uses. It accepts only a database on this machine whose name ends in `_test`, for example:
 
@@ -549,6 +550,7 @@ TEST_DB_PORT=3307 TEST_DB_USER=root TEST_DB_NAME=medicare_test npm run test:db
 - `duration` - Appointment slot duration
 - `isFree` - Free appointment flag
 - `price` - Appointment price
+- One record per doctor and day (unique index)
 
 ## Authentication & Authorization
 
@@ -592,7 +594,7 @@ TEST_DB_PORT=3307 TEST_DB_USER=root TEST_DB_NAME=medicare_test npm run test:db
 - Cannot use the MCP server
 
 ### Doctor
-- Create a weekly schedule with availability and pricing (after admin approval)
+- Create, view and change a weekly schedule with availability and pricing (after admin approval)
 - View and cancel own appointments
 - Upload documents on behalf of a patient
 
