@@ -10,12 +10,6 @@ const { requireUser, requireRole, isAdmin, getDoctorForUser } = require('./autho
 const { notFound, forbidden, conflict, badRequest } = require('../utils/errors');
 //TODO: Doctors should not be able to book appointment for themselves
 
-async function createAppointment(appointmentData) {
-    console.log(appointmentData);
-    return { message: "Appointment created." }
-    // return Appointments.create(appointmentData);
-}
-
 // Doctors who are not approved cannot be booked
 async function getBookableDoctor(doctorId) {
     return Doctor.findOne({
@@ -494,7 +488,6 @@ async function getAppointmentsForDoctor(actor, doctorUserId, filter = 'all') {
 }
 
 module.exports = {
-    createAppointment,
     getAvailableSlots,
     bookAppointment,
     cancelAppointment,

@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const Document = require('../models/Document');
-const { uploadBlob, downloadBlob, deleteBlob } = require('./blobStorageService');
+const { uploadBlob, downloadBlob } = require('./blobStorageService');
 const { requireUser } = require('./authorization');
 
 function computeChecksum(buffer) {

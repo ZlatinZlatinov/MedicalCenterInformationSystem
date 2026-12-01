@@ -25,10 +25,6 @@ async function findUserById(actor, id) {
     return user;
 }
 
-async function findAllUsers(limit, offset) {
-    return User.findAll({ limit, offset });
-}
-
 async function findUserByEmail(email) {
     return User.findOne({ where: { email } });
 }
@@ -60,7 +56,6 @@ async function deleteUser(actor, id) {
 
 module.exports = {
     findUserById,
-    findAllUsers,
     findUserByEmail,
     createUser,
     updateUser,
