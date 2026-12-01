@@ -3,7 +3,7 @@ const { body, param, header, query } = require('express-validator');
 
 const { isDoctor, hasUser, isAdmin } = require('../middlewares/guard');
 const { validate } = require('../middlewares/validate');
-const { createScheduleForAllDays } = require('../services/doctorSchedule');
+const { createScheduleForAllDays, getScheduleForDoctor } = require('../services/doctorSchedule');
 const { getDoctorById, getDoctorsByFilters, createDoctor, approveDoctor, declineDoctor } = require('../services/doctorService');
 const { errorParser, getStatusCode } = require('../utils/errorParser');
 const { upload, handleMulterError, resolveProfilePictureUrl } = require('../config/fileStorage');
@@ -32,7 +32,7 @@ function hasValidWorkingHours(day) {
     return String(startTime).slice(0, 5) < String(endTime).slice(0, 5);
 }
 
-// Create schedule
+// Save the schedule: replaces the whole week
 doctorController.post('/schedule', isDoctor(),
     header('Authorization').trim().notEmpty().bail()
         .withMessage("Authorization header is required!"),
@@ -68,9 +68,24 @@ doctorController.post('/schedule', isDoctor(),
             const payload = await createScheduleForAllDays(req.user, weekDays, duration, isFree, price);
             res.json(payload);
         } catch (error) {
-            const message = errorParser(error);
-            console.log("Oops, something went wrong: ", message);
-            res.status(getStatusCode(error, 400)).json({ message });
+            console.log("Oops, something went wrong: ", error);
+            const status = getStatusCode(error);
+            const message = status === 500 ? 'The schedule could not be saved' : errorParser(error);
+            res.status(status).json({ message });
+        }
+    });
+
+// Get the saved schedule of the signed-in doctor. Must stay before /:doctorId
+doctorController.get('/schedule', isDoctor(),
+    async (req, res) => {
+        try {
+            const payload = await getScheduleForDoctor(req.user);
+            res.json(payload);
+        } catch (error) {
+            console.log("Oops, something went wrong: ", error);
+            const status = getStatusCode(error);
+            const message = status === 500 ? 'The schedule could not be loaded' : errorParser(error);
+            res.status(status).json({ message });
         }
     });
 

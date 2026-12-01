@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { startApp, USERS } = require('./helpers/app');
+const { sequelize } = require('../src/config/db');
 const { transporter } = require('../src/config/mail');
 const Appointments = require('../src/models/Appointment');
 const Doctor = require('../src/models/Doctor');
@@ -29,6 +30,8 @@ beforeEach(() => {
     mock.method(Doctor, 'findAll', async () => []);
     mock.method(Doctor, 'create', async (values) => ({ id: 9, ...values }));
     mock.method(DoctorSpecialty, 'bulkCreate', async () => {});
+    mock.method(sequelize, 'transaction', async (options, run) => run({}));
+    mock.method(DoctorSchedule, 'destroy', async () => {});
     mock.method(DoctorSchedule, 'create', async (values) => { saved.push(values); });
     mock.method(DoctorSchedule, 'findOne', async () => null);
     mock.method(DoctorSchedule, 'findAll', async () => []);
@@ -81,19 +84,32 @@ test('AC-5 a doctor who is not approved gets 403; a patient and a guest 401', as
     assert.deepEqual(saved, []);
 });
 
-// Written before the logic: todo 9.10
-const todo = 'AC-5 is not implemented, todo 9.10.3';
-
-test('AC-5 GET /api/doctor/schedule answers the week of the signed-in doctor, and is not taken for a doctor ID', { todo }, async () => {
+test('AC-5 GET /api/doctor/schedule answers the week of the signed-in doctor, and is not taken for a doctor ID', async () => {
     doctor = { id: 1, isActive: true };
     const { status, data } = await request('GET', '/doctor/schedule', { as: 'doctor' });
     assert.equal(status, 200);
     assert.deepEqual(data.weekDays, []);
 });
 
-test('AC-5 GET /api/doctor/schedule is refused with 401 for a guest and a patient', { todo }, async () => {
+test('AC-5 GET /api/doctor/schedule is refused with 401 for a guest and a patient', async () => {
     assert.equal((await request('GET', '/doctor/schedule')).status, 401);
     assert.equal((await request('GET', '/doctor/schedule', { as: 'user' })).status, 401);
+});
+
+test('AC-5 a doctor who is not approved gets 403 for the saved schedule', async () => {
+    doctor = { id: 1, isActive: false };
+    const { status, data } = await request('GET', '/doctor/schedule', { as: 'doctor' });
+    assert.deepEqual([status, data.message], [403, 'Your doctor profile has not been approved yet']);
+});
+
+test('AC-5 an unexpected error is 500 without the text of the database', async () => {
+    doctor = { id: 1, isActive: true };
+    DoctorSchedule.findAll.mock.mockImplementation(async () => { throw new Error('SELECT'); });
+    DoctorSchedule.create.mock.mockImplementation(async () => { throw new Error('INSERT'); });
+    const answers = [await request('GET', '/doctor/schedule', { as: 'doctor' }), await save({})];
+    assert.deepEqual(answers.map(({ status, data }) => [status, data.message]), [
+        [500, 'The schedule could not be loaded'], [500, 'The schedule could not be saved']
+    ]);
 });
 
 test('the details of a doctor are public; a missing doctor is 404, a wrong ID 400', async () => {
