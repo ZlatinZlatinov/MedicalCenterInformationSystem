@@ -338,6 +338,11 @@ async function seedDoctorSchedules(doctors, transaction) {
     for (const doctor of doctors) {
         if (!doctor.isActive) continue;
 
+        // One for the whole week, as in the schedule form
+        const duration = getRandomElement([30, 45, 60]);
+        const isFree = Math.random() > 0.3; // 70% free appointments
+        const price = isFree ? 0 : getRandomInt(50, 200);
+
         // Each doctor has schedule for weekdays (Monday-Friday)
         for (let dayIndex = 0; dayIndex < 5; dayIndex++) {
             const day = daysOfWeek[dayIndex];
@@ -351,9 +356,9 @@ async function seedDoctorSchedules(doctors, transaction) {
                     isAvailable: true,
                     startTime: formatTime(timeSlot.start),
                     endTime: formatTime(timeSlot.end),
-                    duration: getRandomElement([30, 45, 60]),
-                    isFree: Math.random() > 0.3, // 70% free appointments
-                    price: Math.random() > 0.3 ? getRandomInt(50, 200) : 0
+                    duration,
+                    isFree,
+                    price
                 });
             }
         }
