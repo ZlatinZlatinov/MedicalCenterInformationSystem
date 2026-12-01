@@ -1,6 +1,8 @@
 # Medical Center Information System (MediCare)
 
-A comprehensive full-stack web application for managing medical center operations, including appointment scheduling, doctor management, and patient services. The system supports multiple user roles with role-based access control and provides a seamless experience for patients, doctors, and administrators.
+Live: https://medicalcenterinformationsystem.onrender.com
+
+A full-stack web application for managing medical center operations, including appointment scheduling, doctor management, and patient services. The system supports multiple user roles with role-based access control and provides a seamless experience for patients, doctors, and administrators.
 
 ## Table of Contents
 
@@ -12,6 +14,7 @@ A comprehensive full-stack web application for managing medical center operation
 - [Configuration](#configuration)
 - [Database Setup](#database-setup)
 - [Running the Application](#running-the-application)
+- [Tests and Checks](#tests-and-checks)
 - [API Endpoints](#api-endpoints)
 - [MCP Server](#mcp-server)
 - [Database Models](#database-models)
@@ -22,6 +25,7 @@ A comprehensive full-stack web application for managing medical center operation
 
 - **User Authentication & Registration**
   - User registration with email verification
+  - Sign-in with Google, linked to the same account by verified email
   - Secure login with JWT token-based authentication
   - Password hashing with bcrypt
   - Email verification tokens with expiration
@@ -53,11 +57,11 @@ A comprehensive full-stack web application for managing medical center operation
   - Appointment duration settings
   - Free and paid appointment options
   - Schedule availability toggling
+  - Known gap: a saved schedule cannot be viewed yet
 
 - **Admin Dashboard**
-  - Staff management (doctors and nurses)
-  - Doctor approval system
-  - User management capabilities
+  - List of doctors with filters
+  - Approving and declining doctors
 
 - **Patient Dashboard**
   - View personal appointments
@@ -66,8 +70,7 @@ A comprehensive full-stack web application for managing medical center operation
 
 - **Doctor Dashboard**
   - Manage personal schedule
-  - View and manage appointments
-  - Profile management
+  - View and cancel appointments
 
 - **Symptom Assistant**
   - Suggests a specialist from a description of symptoms (not a diagnosis)
@@ -92,10 +95,12 @@ A comprehensive full-stack web application for managing medical center operation
 - **Express 5** - Web application framework
 - **Sequelize 6** - SQL ORM for database management
 - **MySQL2** - MySQL database driver
+- **sequelize-cli** - Numbered migrations
 
 ### Authentication & Security
 - **JSON Web Tokens (JWT)** - Token-based authentication
 - **bcrypt** - Password hashing
+- **google-auth-library** - Verification of Google ID tokens
 - **Helmet** - Security middleware
 - **CORS** - Cross-origin resource sharing
 
@@ -103,6 +108,9 @@ A comprehensive full-stack web application for managing medical center operation
 - **Nodemailer** - Email service for notifications
 - **Multer** - File upload handling
 - **express-validator** - Request validation
+- **Azure Blob Storage** - Patient documents
+- **Cloudinary** - Profile pictures in production
+- **Playwright, axe, node:test** - Tests
 
 ## Project Structure
 
@@ -113,6 +121,7 @@ MedicalCenterInformationSystem/
 │   │   └── images/        # Image files
 │   ├── src/
 │   │   ├── Components/    # React components
+│   │   │   ├── Common/    # Shared states, toasts, dialogs, forms
 │   │   │   ├── NavBar/    # Navigation bar
 │   │   │   ├── Footer/    # Footer component
 │   │   │   └── SiteMain/  # Main application routes
@@ -128,13 +137,18 @@ MedicalCenterInformationSystem/
 │   │   │       ├── DoctorRegister/
 │   │   │       ├── Upcomming/        # Upcoming appointments
 │   │   │       ├── AdminManagement/
+│   │   │       ├── MyDocuments/
+│   │   │       ├── SymptomAssistant/
 │   │   │       ├── ProtectedRoutes/  # Route guards
 │   │   │       └── VerifyEmail/
 │   │   ├── Contexts/      # React context providers
 │   │   ├── Hooks/         # Custom React hooks
 │   │   ├── services/      # API service functions
 │   │   ├── Constants/     # Application constants
-│   │   └── styles/        # CSS stylesheets
+│   │   ├── styles/        # CSS stylesheets, tokens in variables.css
+│   │   └── utils/         # Dates, focus, session
+│   ├── e2e/               # Browser tests (API mocked)
+│   ├── test/              # Token and contrast tests
 │   ├── package.json
 │   └── vite.config.js
 │
@@ -145,7 +159,8 @@ MedicalCenterInformationSystem/
 │   ├── tools.js           # The tools
 │   ├── validateArgs.js    # Argument checks
 │   └── env.js             # Process setup
-├── package.json           # Root scripts: start, test, mcp
+├── checks/                # Self-checks of the course
+├── package.json           # Root scripts: start, dev, test, check, mcp
 │
 └── server/                # Node.js backend application
     ├── src/
@@ -160,18 +175,32 @@ MedicalCenterInformationSystem/
     │   │   ├── doctorController.js
     │   │   ├── appointmentsController.js
     │   │   ├── adminController.js
-    │   │   └── userController.js
+    │   │   ├── documentController.js
+    │   │   ├── internalController.js
+    │   │   ├── triageController.js
+    │   │   └── userController.js   # not mounted
+    │   ├── integrations/  # The model provider
+    │   ├── migrations/    # Numbered migrations
     │   ├── services/      # Business logic
+    │   │   ├── aiTriageService.js
+    │   │   ├── triageRules.js
+    │   │   ├── authorization.js
     │   │   ├── authService.js
     │   │   ├── doctorService.js
     │   │   ├── appointmentsService.js
     │   │   ├── adminService.js
     │   │   ├── userServices.js
     │   │   ├── doctorSchedule.js
+    │   │   ├── documentsService.js
+    │   │   ├── blobStorageService.js
+    │   │   ├── internalService.js
     │   │   └── tokenService.js
     │   ├── models/        # Sequelize models
     │   │   ├── User.js
     │   │   ├── Doctor.js
+    │   │   ├── DoctorSpecialty.js  # doctors <-> specialties (M:N)
+    │   │   ├── Document.js
+    │   │   ├── TriageLog.js
     │   │   ├── Appointment.js
     │   │   ├── DoctorSchedule.js
     │   │   ├── Departments.js
@@ -180,7 +209,8 @@ MedicalCenterInformationSystem/
     │   │   └── EmailToken.js
     │   ├── middlewares/   # Express middlewares
     │   │   ├── guard.js    # Authentication guards
-    │   │   └── session.js  # Session management
+    │   │   ├── session.js  # Session management
+    │   │   └── validate.js # Validation errors
     │   ├── utils/         # Utility functions
     │   │   ├── jwt.js     # JWT token handling
     │   │   ├── dbSync.js  # Database synchronization
@@ -188,6 +218,7 @@ MedicalCenterInformationSystem/
     │   │   ├── errorParser.js
     │   │   └── blacklist.js
     │   └── constants/     # Server-side constants
+    ├── test/              # Server tests
     ├── uploads/           # Uploaded files directory
     ├── package.json
     └── index.js           # Application entry point
@@ -197,7 +228,7 @@ MedicalCenterInformationSystem/
 
 Before you begin, ensure you have the following installed:
 
-- **Node.js** (v18 or higher recommended)
+- **Node.js** (v22.12 or higher; developed on v24)
 - **npm** (comes with Node.js)
 - **MySQL** (v8.0 or higher)
 - **Git** (for cloning the repository)
@@ -260,6 +291,19 @@ CLOUDINARY_API_SECRET=your_api_secret
 JWT_SECRET=your_secret_jwt_key_here
 ```
 
+#### Google sign-in (optional)
+The client ID is needed in `server/.env` and in `client/.env`. The ID token is verified on the server.
+
+```env
+GOOGLE_CLIENT_ID=your_client_id
+```
+
+#### Azure Blob Storage (patient documents)
+```env
+AZURE_STORAGE_CONNECTION_STRING=your_connection_string
+AZURE_STORAGE_CONTAINER_NAME=your_container
+```
+
 #### Email Configuration (SMTP)
 ```env
 SMTP_HOST=smtp.gmail.com
@@ -290,6 +334,15 @@ MODEL_BASE_URL=http://localhost:11434
 MODEL_TIMEOUT_MS=30000
 ```
 
+### Client
+
+Create a `.env` file in the `client/` directory:
+
+```env
+VITE_SERVER_URL=http://localhost:3033
+VITE_GOOGLE_CLIENT_ID=your_client_id
+```
+
 ## Database Setup
 
 1. **Create MySQL Database**
@@ -297,12 +350,12 @@ MODEL_TIMEOUT_MS=30000
    CREATE DATABASE your_database_name;
    ```
 
-2. **Synchronize Database Schema**
+2. **Run the Migrations**
    Navigate to the `server/` directory and run:
    ```bash
-   npm run sync:db
+   npm run db:migrate
    ```
-   This command will create all necessary tables based on the Sequelize models.
+   Every schema change is a numbered migration in `server/src/migrations/`. `npm run db:migrate:status` shows what has run, `npm run db:migrate:undo` reverts the last one. `npm run sync:db` is for experiments only: it changes the tables without a migration.
 
 3. **Seed Database (Optional)**
    To populate the database with sample data:
@@ -346,37 +399,54 @@ MODEL_TIMEOUT_MS=30000
 
 ## API Endpoints
 
-### Authentication (`/api/auth`)
-- `POST /api/auth/register` - Register a new user
-- `POST /api/auth/login` - User login
-- `POST /api/auth/logout` - User logout
-- `GET /api/auth/verify-email` - Verify email address
+All paths start with `/api`. Protected routes need `Authorization: Bearer <token>`. The rules are checked again in the service layer.
 
-### Doctor Endpoints (`/api/doctor`)
-- `GET /api/doctor` - Get all doctors
-- `GET /api/doctor/:id` - Get doctor by ID
-- `POST /api/doctor/register` - Register as a doctor
-- `PUT /api/doctor/:id` - Update doctor information
-- `GET /api/doctor/schedule/:doctorId` - Get doctor schedule
-- `POST /api/doctor/schedule` - Create/update doctor schedule
+### Authentication (`/auth`)
+| Request | What it does | Who |
+| --- | --- | --- |
+| `POST /auth/register` | Registers a user and sends a verification email | Guest |
+| `POST /auth/login` | Signs in with email and password | Guest |
+| `POST /auth/google` | Signs in with a Google ID token | Guest |
+| `POST /auth/verify-email` | Verifies an email with a token | Anyone |
+| `GET /auth/logout` | Signs out | Signed-in user |
 
-### Appointments (`/api/appointments`)
-- `GET /api/appointments` - Get appointments (filtered by user role)
-- `POST /api/appointments` - Create new appointment
-- `PUT /api/appointments/:id` - Update appointment
-- `DELETE /api/appointments/:id` - Cancel appointment
-- `GET /api/appointments/available-slots` - Get available time slots
+### Doctors (`/doctor`)
+| Request | What it does | Who |
+| --- | --- | --- |
+| `GET /doctor` | Lists active doctors; optional `department`, `specialty` | Anyone |
+| `GET /doctor/:doctorId` | One doctor | Anyone |
+| `GET /doctor/:doctorId/schedule` | Free slots on a `date` (YYYY-MM-DD) | Anyone |
+| `POST /doctor/register` | Applies to become a doctor, with a picture | Signed-in user |
+| `POST /doctor/schedule` | Saves a weekly schedule | Approved doctor |
+| `PATCH /doctor/:doctorId/approve` | Approves a doctor | Administrator |
+| `PATCH /doctor/:doctorId/decline` | Declines a doctor | Administrator |
 
-### Symptom Assistant (`/api/triage`)
-- `POST /api/triage` - Suggest a specialty for `{ "symptoms": "..." }` (login required)
+### Appointments (`/appointments`)
+| Request | What it does | Who |
+| --- | --- | --- |
+| `POST /appointments` | Books a slot | Signed-in user, for themselves |
+| `GET /appointments/patient/:patientId` | Upcoming appointments of a patient; optional `status` | The patient or an administrator |
+| `GET /appointments/doctor/:doctorId` | Appointments of a doctor (the user ID of the doctor); optional `filter` | That doctor |
+| `PATCH /appointments/:id/cancel` | Cancels an appointment | Its patient, its doctor or an administrator |
 
-### Admin Endpoints (`/api/admin`)
-- `GET /api/admin/staff` - Get all staff members
-- `PUT /api/admin/approve-doctor/:id` - Approve doctor registration
-- `PUT /api/admin/staff/:id` - Update staff member
-- `DELETE /api/admin/staff/:id` - Remove staff member
+### Documents (`/document`)
+| Request | What it does | Who |
+| --- | --- | --- |
+| `POST /document` | Uploads a file | Signed-in user; on behalf of another: doctor or administrator |
+| `GET /document` | Lists documents | Signed-in user, own documents; administrator, all |
+| `GET /document/:documentId/download` | Downloads a document | Owner, uploader or administrator |
+| `DELETE /document/:documentId` | Deletes a document | Owner, uploader or administrator |
 
-> **Note**: Admin endpoints require admin role authentication.
+### Symptom Assistant (`/triage`)
+| Request | What it does | Who |
+| --- | --- | --- |
+| `POST /triage` | Suggests a specialty for `{ "symptoms": "..." }` | Signed-in user |
+
+### Other
+| Request | What it does | Who |
+| --- | --- | --- |
+| `GET /admin/staff` | Lists doctors; optional `filter` | Administrator |
+| `GET /internal/specialties-departments` | Lists specialties and departments for forms | Signed-in user |
 
 ## MCP Server
 
@@ -403,6 +473,18 @@ MODEL_TIMEOUT_MS=30000
 
 Tool results reach the model of the MCP client, so use demo data only.
 
+## Tests and Checks
+
+Run from the root folder. No test needs a database, a mail server or a model key.
+
+| Command | What it runs |
+| --- | --- |
+| `npm test` | Server tests, then client token tests |
+| `npm run test:e2e` | Browser tests with Playwright and axe, API mocked |
+| `npm run check` | Structural checks of `SPEC.md` and the repository |
+
+The contrast tests of the client fail on purpose: the brand colours are kept until a high contrast theme exists. Server tests and the checks also run in GitHub Actions (`.github/workflows/checks.yml`).
+
 ## Database Models
 
 ### User Model
@@ -419,7 +501,6 @@ Tool results reach the model of the MCP client, so use demo data only.
 ### Doctor Model
 - `id` (Integer) - Primary key
 - `userId` (UUID) - Foreign key to User
-- `specialtyId` - Foreign key to Specialties
 - `departmentId` - Foreign key to Departments
 - `licenseNumber` - Medical license number
 - `education` - Educational background
@@ -428,6 +509,7 @@ Tool results reach the model of the MCP client, so use demo data only.
 - `isActive` - Approval status
 - `isNzok` - NHOK support flag
 - `profilePicture` - Profile image path
+- Specialties: many-to-many through `doctor_specialties` (`doctorId`, `specialtyId`, `isPrimary`)
 
 ### Appointment Model
 - `id` (Integer) - Primary key
@@ -463,14 +545,15 @@ Tool results reach the model of the MCP client, so use demo data only.
    - User provides username, email, phone number, and password
    - Password is hashed using bcrypt
    - Verification token is generated and sent via email
-   - User must verify email before accessing protected routes
+   - User must verify email before login
 
 2. **Login**
    - User provides email and password
    - Credentials are validated
    - JWT token is generated with user information (id, email, role, username)
    - Token expires after 4 hours
-   - Token is stored in client (localStorage/sessionStorage)
+   - Token is stored in the client's sessionStorage
+   - Google sign-in issues the same token; accounts are linked only when Google reports a verified email
 
 3. **Token Validation**
    - Protected routes require valid JWT token in Authorization header
@@ -490,18 +573,15 @@ Tool results reach the model of the MCP client, so use demo data only.
 ## Role Permissions
 
 ### Admin
-- Full system access
-- Manage all staff (doctors, nurses)
-- Approve/reject doctor registrations
-- View all appointments
-- Manage departments and specialties
+- List doctors, approve and decline doctor registrations
+- View a patient's appointments and cancel any appointment
+- View documents, upload on behalf of a patient
+- Cannot use the MCP server
 
 ### Doctor
-- Manage personal profile and schedule
-- View own appointments
-- Update appointment status
-- Set availability and pricing
-- Register as doctor (requires admin approval)
+- Create a weekly schedule with availability and pricing (after admin approval)
+- View and cancel own appointments
+- Upload documents on behalf of a patient
 
 ### User (Patient)
 - Register and manage account
@@ -509,11 +589,12 @@ Tool results reach the model of the MCP client, so use demo data only.
 - Book appointments
 - View own appointments
 - Cancel own appointments
-- Register to become a doctor
+- Upload, download and delete own documents
+- Use the symptom assistant
+- Apply to become a doctor (requires admin approval)
 
 ### Nurse
-- Basic user permissions
-- Additional permissions can be configured
+- The same permissions as a patient
 
 ## Contributing
 
