@@ -1,6 +1,9 @@
 const { OAuth2Client } = require('google-auth-library');
+const { sendVerificationEmail } = require('../config/mail');
 const { blackList } = require('../utils/blacklist');
+const { badRequest, conflict } = require('../utils/errors');
 const { createToken } = require('../utils/jwt');
+const { createVerificationToken, getTokenRecord } = require('./tokenService');
 const { findUserByEmail, createUser } = require('./userServices');
 
 async function loginUser(email, password) {
@@ -75,6 +78,8 @@ async function loginWithGoogle(idToken, customOAuthClient = null) {
         }
 
         if (!user.isVerified) {
+            // Nobody has proven that this address is theirs, so the password may belong to somebody else
+            user.password = null;
             user.isVerified = true;
             shouldSave = true;
         }
@@ -107,16 +112,36 @@ async function loginWithGoogle(idToken, customOAuthClient = null) {
     };
 }
 
-async function registerUser(userData) {
-    const isExisting = await findUserByEmail(userData.email);
+// The user cannot sign in before the email is verified
+async function registerUser({ username, email, password, phoneNumber }) {
+    const isExisting = await findUserByEmail(email);
 
     if (isExisting) {
-        throw new Error("User already exists!");
+        throw conflict("User already exists!");
     }
 
-    const user = await createUser(userData);
+    const user = await createUser({ username, email, password, phoneNumber });
+    const { token } = await createVerificationToken(user.id);
 
-    return createToken(user);
+    await sendVerificationEmail(email, token);
+}
+
+async function verifyEmail(token) {
+    const tokenRecord = await getTokenRecord(token);
+
+    if (!tokenRecord?.User) {
+        throw badRequest("Invalid token!");
+    }
+
+    if (tokenRecord.expiresAt < new Date()) {
+        await tokenRecord.destroy();
+        throw badRequest("Token expired!");
+    }
+
+    tokenRecord.User.isVerified = true;
+
+    await tokenRecord.User.save();
+    await tokenRecord.destroy();
 }
 
 async function logOutUser(token) {
@@ -127,5 +152,6 @@ module.exports = {
     loginUser,
     loginWithGoogle,
     logOutUser,
-    registerUser
+    registerUser,
+    verifyEmail
 }

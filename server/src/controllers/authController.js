@@ -1,11 +1,8 @@
 const authController = require('express').Router();
 const { body, header } = require('express-validator');
 
-const { sendVerificationEmail } = require('../config/mail');
-const { loginUser, loginWithGoogle, logOutUser } = require('../services/authService');
-const { createVerificationToken, getTokenRecord } = require('../services/tokenService');
-const { createUser, findUserByEmail } = require('../services/userServices');
-const { errorParser } = require('../utils/errorParser');
+const { loginUser, loginWithGoogle, logOutUser, registerUser, verifyEmail } = require('../services/authService');
+const { errorParser, getStatusCode } = require('../utils/errorParser');
 const { hasUser, isGuest } = require('../middlewares/guard');
 const { validate } = require('../middlewares/validate');
 
@@ -75,16 +72,7 @@ authController.post('/register', isGuest(),
         const password = req.body.password;
 
         try {
-            const isExisting = await findUserByEmail(email);
-
-            if (isExisting) {
-                return res.status(409).json({ message: "User already exists!" });
-            }
-
-            const user = await createUser({ username, email, password, phoneNumber });
-            const token = await createVerificationToken(user.id);
-
-            await sendVerificationEmail(email, token.token);
+            await registerUser({ username, email, password, phoneNumber });
 
             res.status(201).json({ message: 'Verification email sent successfully!' });
         } catch (error) {
@@ -92,7 +80,7 @@ authController.post('/register', isGuest(),
 
             const message = errorParser(error);
 
-            res.status(400).json({ message });
+            res.status(getStatusCode(error, 400)).json({ message });
         }
     });
 
@@ -122,31 +110,14 @@ authController.post('/verify-email',
     validate,
     async (req, res) => {
         try {
-            const token = req.body.verificationToken;
-
-            const tokenRecord = await getTokenRecord(token);
-
-            if (!tokenRecord?.User) {
-                return res.status(400).json({ message: "Invalid token!" });
-            }
-
-            if (tokenRecord.expiresAt < new Date()) {
-                await tokenRecord.destroy();
-
-                return res.status(400).json({ message: "Token expired!" });
-            }
-
-            tokenRecord.User.isVerified = true;
-
-            await tokenRecord.User.save();
-            await tokenRecord.destroy();
+            await verifyEmail(req.body.verificationToken);
 
             res.status(202).json({ message: "Email verified successfully." })
         } catch (error) {
             console.error("Oops, something went wrong: ", error);
             const message = errorParser(error);
 
-            res.status(400).json({ message });
+            res.status(getStatusCode(error, 400)).json({ message });
         }
     });
 
