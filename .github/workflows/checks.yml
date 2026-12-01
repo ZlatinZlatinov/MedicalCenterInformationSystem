@@ -25,6 +25,77 @@ jobs:
         working-directory: ./server
         run: npm ci
 
-      # The client tests are not here yet: the contrast tests fail on purpose (todo 9.11)
       - name: Server tests
         run: npm test --prefix server
+
+  # Fails under 100 % for a service or 80 % overall. It leaves out the axe contrast tests and the
+  # token tests of the client: the contrast tests fail on purpose (todo 9.11)
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci
+
+      - name: Install client dependencies
+        working-directory: ./client
+        run: npm ci
+
+      - name: Install the browser
+        working-directory: ./client
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests with the coverage gate
+        run: npm run coverage
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/report
+          if-no-files-found: ignore
+
+  # The migrations and the rules that need a real database
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: medicare_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci
+
+      - name: Database tests
+        run: npm run test:db
+        env:
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_PORT: '3306'
+          TEST_DB_USER: root
+          TEST_DB_PASS: ''
+          TEST_DB_NAME: medicare_test
