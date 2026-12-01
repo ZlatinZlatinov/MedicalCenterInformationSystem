@@ -173,7 +173,13 @@ async function approveDoctor(actor, doctorId) {
     });
 
     const doctorData = doctor.get({ plain: true });
-    await sendDoctorApprovalEmail(doctorData.User.email, doctorData.User.username);
+
+    // The doctor is already approved, so a failed email must not be reported as a failed approval
+    try {
+        await sendDoctorApprovalEmail(doctorData.User.email, doctorData.User.username);
+    } catch (error) {
+        console.error('Failed to send doctor approval email: ', error.code ?? error.name);
+    }
 
     const primarySpecialty = doctorData.Specialties?.find(s => s.DoctorSpecialty?.isPrimary)?.name
         || doctorData.Specialties?.[0]?.name
