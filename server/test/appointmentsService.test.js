@@ -1,13 +1,15 @@
 require('./setup');
 const { test, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
-const { UniqueConstraintError } = require('sequelize');
+const { Op, UniqueConstraintError } = require('sequelize');
 const { sequelize } = require('../src/config/db');
 const { transporter } = require('../src/config/mail');
 const Appointments = require('../src/models/Appointment');
 const Doctor = require('../src/models/Doctor');
 const DoctorSchedule = require('../src/models/DoctorSchedule');
-const { bookAppointment, cancelAppointment, getAvailableSlots } = require('../src/services/appointmentsService');
+const {
+    bookAppointment, cancelAppointment, getAvailableSlots, getAppointmentsForPatient, getAppointmentsForDoctor
+} = require('../src/services/appointmentsService');
 
 // Monday, 10:30 in Sofia, 08:30 UTC
 const NOW = new Date('2026-11-30T08:30:00Z');
@@ -208,4 +210,119 @@ test('only the doctor of the appointment may cancel it', async () => {
     doctor = { id: 1 };
     await cancelAppointment(7, { id: 'doctor-1', role: 'doctor' });
     assert.equal(appointment.status, 'cancelled');
+});
+
+test('an administrator cancels any appointment', async () => {
+    const appointment = stored();
+    await cancelAppointment(7, { id: 'admin-1', role: 'admin' }, 'doctor is ill');
+    assert.equal(appointment.status, 'cancelled');
+    assert.equal(appointment.cancelledBy, 'admin-1');
+    assert.deepEqual(appointment.cancelledAt, NOW);
+});
+
+test('a doctor without a profile, and a guest, cannot cancel', async () => {
+    const appointment = stored();
+    doctor = null;
+    await assert.rejects(cancelAppointment(7, { id: 'doctor-3', role: 'doctor' }), { statusCode: 403 });
+    await assert.rejects(cancelAppointment(7, undefined), { statusCode: 401 });
+    assert.equal(appointment.update.mock.callCount(), 0);
+});
+
+test('booking stores the NZOK choice and keeps a time with seconds', async () => {
+    await bookAppointment(PATIENT, { ...BOOKING, appointmentTime: '09:00:00', isNzok: true });
+    const { isNzok, appointmentTime } = create.mock.calls[0].arguments[0];
+    assert.deepEqual([isNzok, appointmentTime], [true, '09:00:00']);
+});
+
+test('booking a doctor whose user is missing still works', async () => {
+    doctor = { id: 1 };
+    assert.equal((await bookAppointment(PATIENT, BOOKING)).id, 7);
+});
+
+test('the log of a failed email has its code and no address', async () => {
+    sendMail.mock.mockImplementation(async () => { throw Object.assign(new Error('p@example.bg refused'), { code: 'EENVELOPE' }); });
+    await bookAppointment(PATIENT, BOOKING);
+    assert.equal(console.error.mock.calls[0].arguments[1], 'EENVELOPE');
+});
+
+const row = (values) => ({ get: () => values });
+const UPCOMING = [{ appointmentDate: { [Op.gt]: '2026-11-30' } }, {
+    [Op.and]: [{ appointmentDate: '2026-11-30' }, { appointmentTime: { [Op.gte]: '10:30:00' } }]
+}];
+const NOT_CANCELLED = { [Op.notIn]: ['cancelled'] };
+
+function found(...rows) {
+    Appointments.findAll.mock.mockImplementation(async () => rows.map(row));
+    return () => Appointments.findAll.mock.calls.at(-1).arguments[0].where;
+}
+
+test('AC-21 a patient lists their own upcoming appointments, without the cancelled ones', async () => {
+    const where = found({
+        id: 7, doctorId: 1, patientId: 'patient-1', appointmentDate: '2026-12-07', appointmentTime: '09:00:00', status: 'confirmed', isInitial: true,
+        price: 20, Doctor: { User: { username: 'Ivan', email: 'd@example.bg' } }
+    }, { id: 8, Doctor: null }, { id: 9, Doctor: {} });
+    const [first, ...others] = await getAppointmentsForPatient(PATIENT, 'patient-1');
+
+    assert.deepEqual(first, {
+        id: 7, doctorId: 1, username: 'Ivan', email: 'd@example.bg', appointmentDate: '2026-12-07', appointmentTime: '09:00:00',
+        status: 'confirmed', isInitial: true
+    });
+    assert.deepEqual(others.map((appointment) => appointment.username), [undefined, undefined]);
+    assert.deepEqual(where(), { patientId: 'patient-1', [Op.or]: UPCOMING, status: NOT_CANCELLED });
+});
+
+test('a patient can ask for the cancelled ones', async () => {
+    const where = found();
+    await getAppointmentsForPatient(PATIENT, 'patient-1', 'cancelled');
+    assert.equal(where().status, 'cancelled');
+});
+
+test('an administrator lists the appointments of a patient', async () => {
+    const where = found();
+    await getAppointmentsForPatient({ id: 'admin-1', role: 'admin' }, 'patient-1');
+    assert.equal(where().patientId, 'patient-1');
+});
+
+for (const [actor, statusCode] of [[undefined, 401], [{ id: 'patient-2', role: 'user' }, 403], [{ id: 'doctor-1', role: 'doctor' }, 403]]) {
+    test(`AC-21 the appointments of a patient are refused with ${statusCode} for ${actor?.id}`, async () => {
+        await assert.rejects(getAppointmentsForPatient(actor, 'patient-1'), { statusCode });
+        assert.equal(Appointments.findAll.mock.callCount(), 0);
+    });
+}
+
+const DOCTOR = { id: 'doctor-1', role: 'doctor' };
+const TODAY = { appointmentDate: '2026-11-30', appointmentTime: { [Op.gte]: '10:30:00' } };
+
+for (const [filter, expected] of [
+    ['today', TODAY],
+    ['week', { [Op.or]: UPCOMING, appointmentDate: { [Op.lte]: '2026-12-07' } }],
+    ['month', { [Op.or]: UPCOMING, appointmentDate: { [Op.lte]: '2026-12-30' } }],
+    ['all', { [Op.or]: UPCOMING }], [undefined, { [Op.or]: UPCOMING }], ['unknown', { [Op.or]: UPCOMING }]
+]) {
+    test(`a doctor lists their own appointments, filter ${filter}`, async () => {
+        const where = found({
+            id: 7, appointmentDate: '2026-12-07', appointmentTime: '09:00:00', status: 'confirmed', isInitial: false,
+            User: { id: 'patient-1', username: 'Petar', email: 'p@example.bg' }
+        });
+        assert.deepEqual(await getAppointmentsForDoctor(DOCTOR, 'doctor-1', filter), [{
+            id: 7, patientId: 'patient-1', username: 'Petar', email: 'p@example.bg', appointmentDate: '2026-12-07', appointmentTime: '09:00:00',
+            status: 'confirmed', isInitial: false
+        }]);
+        assert.deepEqual(where(), { ...expected, status: NOT_CANCELLED });
+        assert.deepEqual(Appointments.findAll.mock.calls[0].arguments[0].include[0].where, { userId: 'doctor-1' });
+    });
+}
+
+for (const [actor, statusCode] of [
+    [undefined, 401], [PATIENT, 403], [{ id: 'admin-1', role: 'admin' }, 403], [{ id: 'doctor-2', role: 'doctor' }, 403]
+]) {
+    test(`the appointments of a doctor are refused with ${statusCode} for ${actor?.id}`, async () => {
+        await assert.rejects(getAppointmentsForDoctor(actor, 'doctor-1'), { statusCode });
+        assert.equal(Appointments.findAll.mock.callCount(), 0);
+    });
+}
+
+test('the appointments of a doctor without a profile are 404', async () => {
+    doctor = null;
+    await assert.rejects(getAppointmentsForDoctor(DOCTOR, 'doctor-1'), { statusCode: 404 });
 });
