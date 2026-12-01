@@ -1,4 +1,7 @@
 // Opens the real frontend with a mocked API. No request leaves the machine.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { test as base, expect } from '@playwright/test';
 
@@ -46,6 +49,17 @@ export function makeToken(secondsLeft = 3600) {
     return `header.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.signature`;
 }
 
+// Only for "npm run coverage", which sets the folder
+const { CLIENT_COVERAGE } = process.env;
+
+async function saveCoverage(page) {
+    const entries = await page.coverage.stopJSCoverage();
+    const modules = entries.filter(({ url }) => /\/src\/[^?]+\.jsx?/.test(url));
+
+    mkdirSync(CLIENT_COVERAGE, { recursive: true });
+    writeFileSync(path.join(CLIENT_COVERAGE, `${randomUUID()}.json`), JSON.stringify(modules));
+}
+
 export const test = base.extend({
     page: async ({ page }, use) => {
         await page.route('**/*', async (route) => {
@@ -59,7 +73,15 @@ export const test = base.extend({
             return url.hostname === 'localhost' || url.protocol === 'data:' ? route.continue() : route.abort();
         });
 
+        if (CLIENT_COVERAGE) {
+            await page.coverage.startJSCoverage({ resetOnNavigation: false });
+        }
+
         await use(page);
+
+        if (CLIENT_COVERAGE) {
+            await saveCoverage(page);
+        }
     },
 
     mockApi: async ({ page }, use) => {

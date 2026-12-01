@@ -10,6 +10,9 @@
     "check": "node checks/ex2.mjs",
     "test": "npm test --prefix server && npm test --prefix client",
     "test:e2e": "npm run test:e2e --prefix client",
+    "test:db": "npm run test:db --prefix server",
+    "coverage": "npm run coverage --prefix server",
+    "coverage:server": "npm run coverage:server --prefix server",
     "mcp": "node mcp-server/server.js"
   }
 }
