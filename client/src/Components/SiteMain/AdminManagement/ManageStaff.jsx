@@ -1,77 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 import { Settings } from 'lucide-react';
-import StaffCard from './StaffCard';
-import { useAuth } from '../../../Hooks/useAuth';
 import { getStaffByFilters } from '../../../services/staffService';
+import { useAsync } from '../../../Hooks/useAsync';
+import { useAuth } from '../../../Hooks/useAuth';
+import AsyncState from '../../Common/AsyncState';
+import DataTable from '../../Common/DataTable';
+import PageTitle from '../../Common/PageTitle';
+import StaffCard from './StaffCard';
 
 function ManageStaff() {
     const [searchParams, setSearchParams] = useSearchParams();
-    const [staff, setStaff] = useState([]);
-    const { authUserData } = useAuth();
+    const { authUserData: { accessToken } } = useAuth();
 
-    const filter = searchParams.get('filter') || "pending";
+    const filter = searchParams.get('filter') || 'pending';
 
-    function handleOnchange(e) {
-        setSearchParams({ filter: e.target.value });
-    }
-
-    useEffect(() => {
-        async function fetchStaff() {
-            try {
-                const data = await getStaffByFilters(authUserData.accessToken, filter);
-                setStaff(data);
-            } catch (error) {
-                console.error(error);
-                alert("Fetching staff failed!");
-            }
-        }
-
-        fetchStaff();
-    }, [filter]);
+    const load = useCallback(() => getStaffByFilters(accessToken, filter), [accessToken, filter]);
+    const state = useAsync(load);
 
     return (
-        <section id="manage-staff" className='management-section'>
-            <div className='management-options'>
-                <h2><Settings size={24} color='#3c83f6' />Doctors & Staff</h2>
+        <section id="manage-staff" className="management-section">
+            <div className="management-options">
+                <PageTitle title="Doctors & Staff"><Settings size={24} color='var(--primary-blue)' /> Doctors & Staff</PageTitle>
 
-                <select
-                    name="management-filter"
-                    id="management-staff-filter"
-                    value={filter}
-                    onChange={handleOnchange}
-                >
-                    <option value="pending">Pending</option>
-                    <option value="doctors">All Doctors</option>
-                    <option value="approved">Approved</option>
-                    <option value="declined">Declined</option>
-                </select>
-            </div>
-
-            <div className="management-table">
-                <div className="management-table-header">
-                    <ul>
-                        <li>Name</li>
-                        <li>Type</li>
-                        <li>Specialization</li>
-                        <li>Email</li>
-                        <li>Actions</li>
-                    </ul>
-                </div>
-
-                <div className="management-table-content">
-                    {staff[0] ? staff.map((s) => <StaffCard
-                        key={s.userId}
-                        username={s.username}
-                        type={s.type}
-                        email={s.email} specialization={s.specialization}
-                        accessToken={authUserData.accessToken}
-                        doctorId={s.doctorId} />)
-                        : <p>No staff found by criteria: {filter}</p>
-                    }
-
+                <div>
+                    <label htmlFor="management-staff-filter">Show</label>
+                    <select
+                        id="management-staff-filter"
+                        value={filter}
+                        onChange={(e) => setSearchParams({ filter: e.target.value })}
+                    >
+                        <option value="pending">Pending</option>
+                        <option value="doctors">All Doctors</option>
+                        <option value="approved">Approved</option>
+                        <option value="declined">Declined</option>
+                    </select>
                 </div>
             </div>
+
+            <AsyncState
+                state={state}
+                loadingText="Loading staff…"
+                empty={<p>There are no doctors in this list. Choose another one to see more.</p>}
+            >
+                {(staff) => (
+                    <DataTable caption="Doctors and staff" headings={['Name', 'Type', 'Specialization', 'Email', 'Actions']}>
+                        {staff.map((person) => (
+                            <StaffCard
+                                key={person.doctorId}
+                                person={person}
+                                filter={filter}
+                                accessToken={accessToken}
+                                onChanged={state.reload}
+                            />
+                        ))}
+                    </DataTable>
+                )}
+            </AsyncState>
         </section>
     );
 }

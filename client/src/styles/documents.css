@@ -1,0 +1,32 @@
+.documents-list {
+    width: 100%;
+    max-width: 480px;
+}
+
+.documents-list h2 {
+    margin-bottom: var(--space-sm);
+    font-size: var(--font-lg);
+}
+
+.documents-list .state-message {
+    min-height: 6rem;
+    border: var(--border);
+}
+
+.document-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    border: var(--border);
+    border-radius: var(--radius-lg);
+}
+
+.document-row + .document-row {
+    margin-top: var(--space-sm);
+}
+
+.document-name {
+    font-weight: bold;
+}

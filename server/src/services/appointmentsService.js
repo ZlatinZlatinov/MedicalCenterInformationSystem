@@ -1,26 +1,38 @@
 const Appointments = require('../models/Appointment');
 const DoctorSchedule = require('../models/DoctorSchedule');
 const { sequelize } = require('../config/db');
-const { Transaction, Op } = require('sequelize');
+const { Transaction, Op, UniqueConstraintError } = require('sequelize');
 const Doctor = require('../models/Doctor');
 const User = require('../models/User');
-const { getDayOfWeek, nowInClinic } = require('../utils/clinicTime');
+const { sendAppointmentConfirmationEmail } = require('../config/mail');
+const { getDayOfWeek, nowInClinic, toClinicDateTime } = require('../utils/clinicTime');
+const { requireUser, requireRole, isAdmin, getDoctorForUser } = require('./authorization');
+const { notFound, forbidden, conflict, badRequest } = require('../utils/errors');
 //TODO: Doctors should not be able to book appointment for themselves
 
-async function createAppointment(appointmentData) {
-    console.log(appointmentData);
-    return { message: "Appointment created." }
-    // return Appointments.create(appointmentData);
+// Doctors who are not approved cannot be booked
+async function getBookableDoctor(doctorId) {
+    return Doctor.findOne({
+        where: { id: doctorId, isActive: true },
+        attributes: ['id'],
+        include: [{ model: User, as: 'User', attributes: ['username'] }]
+    });
+}
+
+function isPast(date, time) {
+    return toClinicDateTime(date, time) < new Date();
 }
 
 async function getAvailableSlots(doctorId, date) {
     // Get day of week
     const dayOfWeek = getDayOfWeek(date);
 
+    const doctor = await getBookableDoctor(Number(doctorId));
+
     // Get doctor's schedule for this day
-    const schedule = await DoctorSchedule.findOne({
+    const schedule = doctor && await DoctorSchedule.findOne({
         where: {
-            doctorId: Number(doctorId),
+            doctorId: doctor.id,
             dayOfWeek,
             isAvailable: true
         }
@@ -57,7 +69,7 @@ async function getAvailableSlots(doctorId, date) {
     const bookedTimes = bookedAppointments.map(apt => apt.appointmentTime);
 
     const availableSlots = allSlots.filter(slot =>
-        !bookedTimes.includes(slot.time)
+        !bookedTimes.includes(slot.time) && !isPast(date, slot.time)
     );
 
     return {
@@ -95,8 +107,22 @@ function generateTimeSlots(startTime, endTime, duration) {
     return slots;
 }
 
-async function bookAppointment(appointmentData) {
-    const { doctorId, patientId, appointmentDate, appointmentTime, isNzok, isInitial } = appointmentData;
+// The patient is always the actor: nobody books on behalf of another user
+async function bookAppointment(actor, appointmentData) {
+    requireUser(actor);
+
+    const { doctorId, appointmentDate, appointmentTime, isNzok, isInitial } = appointmentData;
+    const patientId = actor.id;
+
+    if (isPast(appointmentDate, appointmentTime)) {
+        throw badRequest('Cannot book appointments in the past');
+    }
+
+    const doctor = await getBookableDoctor(doctorId);
+
+    if (!doctor) {
+        throw notFound('Doctor not found');
+    }
 
     // Use a transaction with proper isolation level
     const result = await sequelize.transaction({
@@ -117,7 +143,7 @@ async function bookAppointment(appointmentData) {
         });
 
         if (!schedule) {
-            throw new Error('Doctor is not available on this day');
+            throw badRequest('Doctor is not available on this day');
         }
 
         // 2. Validate time is within schedule
@@ -126,7 +152,15 @@ async function bookAppointment(appointmentData) {
         const scheduleEnd = parseTime(schedule.endTime);
 
         if (requestedTime < scheduleStart || requestedTime >= scheduleEnd) {
-            throw new Error('Selected time is outside doctor\'s working hours');
+            throw badRequest('Selected time is outside doctor\'s working hours');
+        }
+
+        // The time must be the start of a slot, so appointments of one doctor cannot overlap
+        const slotTime = appointmentTime.length === 5 ? `${appointmentTime}:00` : appointmentTime;
+        const slots = generateTimeSlots(schedule.startTime, schedule.endTime, schedule.duration);
+
+        if (!slots.some((slot) => slot.time === slotTime)) {
+            throw badRequest('Selected time is not one of the doctor\'s time slots');
         }
 
         // 3. Check for conflicts with existing appointments
@@ -134,7 +168,7 @@ async function bookAppointment(appointmentData) {
             where: {
                 doctorId,
                 appointmentDate,
-                appointmentTime,
+                appointmentTime: slotTime,
                 status: {
                     [Op.notIn]: ['cancelled']
                 }
@@ -144,7 +178,7 @@ async function bookAppointment(appointmentData) {
         });
 
         if (conflictingAppointment) {
-            throw new Error('This time slot is already booked');
+            throw conflict('Time slot is already booked');
         }
 
         // 4. Check patient doesn't have overlapping appointment
@@ -152,7 +186,7 @@ async function bookAppointment(appointmentData) {
             where: {
                 patientId,
                 appointmentDate,
-                appointmentTime,
+                appointmentTime: slotTime,
                 status: {
                     [Op.notIn]: ['cancelled']
                 }
@@ -161,7 +195,7 @@ async function bookAppointment(appointmentData) {
         });
 
         if (patientConflict) {
-            throw new Error('You already have an appointment at this time');
+            throw conflict('You already have an appointment at this time');
         }
 
         // 5. Create the appointment
@@ -169,7 +203,7 @@ async function bookAppointment(appointmentData) {
             doctorId,
             patientId,
             appointmentDate,
-            appointmentTime,
+            appointmentTime: slotTime,
             duration: schedule.duration,
             price: schedule.price,
             isNzok: isNzok || false,
@@ -178,31 +212,59 @@ async function bookAppointment(appointmentData) {
         }, { transaction: t });
 
         return appointment;
+    }).catch((error) => {
+        // Another patient took the slot between the check and the insert
+        if (error instanceof UniqueConstraintError) {
+            throw conflict('Time slot is already booked');
+        }
+
+        throw error;
     });
+
+    // The appointment is already saved, so a failed email must not be reported as a failed booking
+    try {
+        await sendAppointmentConfirmationEmail(actor.email, doctor.User?.username, appointmentDate, appointmentTime);
+    } catch (error) {
+        console.error('Failed to send appointment confirmation email: ', error.code ?? error.name);
+    }
 
     return result;
 }
 
-async function cancelAppointment(appointmentId, userId, reason) {
+async function cancelAppointment(appointmentId, actor, reason) {
+    requireUser(actor);
+
     const appointment = await Appointments.findByPk(appointmentId);
 
     if (!appointment) {
-        throw new Error('Appointment not found');
+        throw notFound('Appointment not found');
+    }
+
+    const isOwner = appointment.patientId === actor.id;
+    let isDoctorOfAppointment = false;
+
+    if (!isOwner && actor.role === 'doctor') {
+        const doctor = await getDoctorForUser(actor.id);
+        isDoctorOfAppointment = !!doctor && doctor.id === appointment.doctorId;
+    }
+
+    if (!isOwner && !isDoctorOfAppointment && !isAdmin(actor)) {
+        throw forbidden('You are not authorized to cancel this appointment');
     }
 
     if (appointment.status === 'cancelled') {
-        throw new Error('Appointment is already cancelled');
+        throw conflict('Appointment is already cancelled');
     }
 
     // Check if appointment is in the past
-    if (new Date(appointment.dateTime) < new Date()) {
-        throw new Error('Cannot cancel past appointments');
+    if (isPast(appointment.appointmentDate, appointment.appointmentTime)) {
+        throw badRequest('Cannot cancel past appointments');
     }
 
     await appointment.update({
         status: 'cancelled',
         cancelledAt: new Date(),
-        cancelledBy: userId,
+        cancelledBy: actor.id,
         cancellationReason: reason
     });
 
@@ -220,14 +282,21 @@ function formatTime(minutes) {
     return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00`;
 }
 
-async function getAppointmentsForPatient(where) {
+async function getAppointmentsForPatient(actor, patientId, status) {
+    requireUser(actor);
+
+    // Users can only view their own appointments (or admin)
+    if (actor.id !== patientId && !isAdmin(actor)) {
+        throw forbidden('You are not authorized to view these appointments');
+    }
+
     const now = nowInClinic();
     const todayStr = now.toISODate();
     const currentTimeStr = now.toFormat('HH:mm:ss');
 
     // Filter for upcoming appointments only
     const whereClause = {
-        patientId: where.patientId,
+        patientId,
         [Op.or]: [
             {
                 appointmentDate: {
@@ -244,9 +313,9 @@ async function getAppointmentsForPatient(where) {
     };
 
     // Handle status filtering
-    if (where.status) {
+    if (status) {
         // If status is explicitly provided, use it (including 'cancelled')
-        whereClause.status = where.status;
+        whereClause.status = status;
     } else {
         // Exclude cancelled appointments by default
         whereClause.status = {
@@ -290,7 +359,19 @@ async function getAppointmentsForPatient(where) {
     return payload;
 }
 
-async function getAppointmentsForDoctor(doctorId, filter = 'all') {
+async function getAppointmentsForDoctor(actor, doctorUserId, filter = 'all') {
+    // Only the doctor themself may view their upcoming appointments
+    requireRole(actor, 'doctor');
+
+    if (actor.id !== doctorUserId) {
+        throw forbidden('You are not authorized to view these appointments');
+    }
+
+    const doctor = await getDoctorForUser(doctorUserId);
+    if (!doctor) {
+        throw notFound('Doctor not found');
+    }
+
     const now = nowInClinic();
     const todayStr = now.toISODate();
     const currentTimeStr = now.toFormat('HH:mm:ss');
@@ -377,7 +458,7 @@ async function getAppointmentsForDoctor(doctorId, filter = 'all') {
     const appointments = await Appointments.findAll({
         where: whereClause,
         include: [
-            { model: Doctor, as: 'Doctor', where: { userId: doctorId }, attributes: ['id', 'userId'] },
+            { model: Doctor, as: 'Doctor', where: { userId: doctorUserId }, attributes: ['id', 'userId'] },
             {
                 model: User,
                 as: 'User',
@@ -407,7 +488,6 @@ async function getAppointmentsForDoctor(doctorId, filter = 'all') {
 }
 
 module.exports = {
-    createAppointment,
     getAvailableSlots,
     bookAppointment,
     cancelAppointment,

@@ -1,8 +1,11 @@
 const Doctor = require("../models/Doctor");
 const User = require('../models/User');
 const Specialties = require('../models/Specialties');
+const { requireRole } = require('./authorization');
 
-async function getPendingUsers(filter) {
+async function getPendingUsers(actor, filter) {
+    requireRole(actor, 'admin');
+
     const where = {};
     console.log(filter);
     if (filter === "pending" || filter === "declined") {
@@ -15,13 +18,21 @@ async function getPendingUsers(filter) {
         where,
         include: [
             { model: User, as: 'User', attributes: ['id', 'username', 'email', 'role'], required: false },
-            { model: Specialties, as: 'Specialty', attributes: ['name'] },
+            {
+                model: Specialties,
+                as: 'Specialties',
+                attributes: ['name'],
+                through: { attributes: ['isPrimary'] }
+            },
         ],
         attributes: ['id', 'profilePicture'],
     });
 
     const payload = doctors.map((d) => {
         const doctorData = d.get({ plain: true });
+        const primarySpecialty = doctorData.Specialties?.find(s => s.DoctorSpecialty?.isPrimary)?.name
+            || doctorData.Specialties?.[0]?.name
+            || null;
 
         return {
             userId: doctorData.User?.id,
@@ -30,7 +41,7 @@ async function getPendingUsers(filter) {
             type: doctorData.User?.role,
             doctorId: doctorData.id,
             profilePicture: doctorData.profilePicture,
-            specialization: doctorData.Specialty?.name
+            specialization: primarySpecialty
         }
     });
 

@@ -18,10 +18,11 @@ import AuthenticatedAdmin from './ProtectedRoutes/AuthenticatedAdmin';
 import ManageStaff from './AdminManagement/ManageStaff';
 import PageNotFound from './PageNotFound/PageNotFound';
 import MyDocuments from './MyDocuments/MyDocuments';
+import SymptomAssistant from './SymptomAssistant/SymptomAssistant';
 
 function SiteMain() {
     return (
-        <main id="site-main">
+        <main id="site-main" tabIndex={-1}>
             <Routes>
                 <Route path='/' element={<HomePage />} />
                 <Route path='/about' element={<AboutPage />} />
@@ -36,6 +37,7 @@ function SiteMain() {
                     <Route path='/become-a-doctor' element={<DoctorRegister />} />
                     <Route path='/upcomming-appointments' element={<UpcommingAppointments />} />
                     <Route path='/my-documents' element={<MyDocuments />} />
+                    <Route path='/symptom-assistant' element={<SymptomAssistant />} />
                 </Route>
 
                 {/* Protected Routes for Doctors */}

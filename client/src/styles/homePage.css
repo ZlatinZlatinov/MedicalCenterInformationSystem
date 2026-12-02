@@ -8,8 +8,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 4rem;
-    padding: clamp(3rem, 6vw, 6rem) 0;
+    gap: var(--space-2xl);
+    padding: var(--space-section) 0;
     min-height: 60vh;
 }
 
@@ -17,18 +17,18 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: var(--space-lg);
 }
 
 .hero-title {
-    font-size: 4.5rem;
+    font-size: var(--font-3xl);
     font-weight: bold;
     color: var(--secondary-text-color);
     line-height: 1.2;
 }
 
 .hero-subtitle {
-    font-size: 1.6rem;
+    font-size: var(--font-lg);
     color: var(--primary-text-color);
     line-height: 1.6;
     max-width: 90%;
@@ -36,16 +36,16 @@
 
 .hero-buttons {
     display: flex;
-    gap: 1.5rem;
-    margin-top: 1rem;
+    gap: var(--space-md);
+    margin-top: var(--space-md);
 }
 
 .hero-image {
     flex: 1;
     max-width: 50%;
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow-md);
 }
 
 .hero-image img {
@@ -57,62 +57,62 @@
 
 /* Services Section */
 .services-section {
-    padding: 6rem 0;
+    padding: var(--space-3xl) 0;
     background-color: var(--primary-background-white);
-    margin: 4rem 0;
-    border-radius: var(--border-radius);
+    margin: var(--space-2xl) 0;
+    border-radius: var(--radius-lg);
 }
 
 .section-title {
-    font-size: clamp(2.4rem, 3vw, 3rem);
+    font-size: var(--font-title);
     font-weight: bold;
     color: var(--secondary-text-color);
     text-align: center;
-    margin-bottom: clamp(2.5rem, 4vw, 4rem);
+    margin-bottom: var(--space-section);
 }
 
 .services-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 2.5rem;
-    margin-top: 3rem;
+    gap: var(--space-xl);
+    margin-top: var(--space-xl);
 }
 
 .service-card {
     background-color: var(--primary-white);
-    padding: 2.5rem;
-    border-radius: var(--border-radius);
-    border: var(--border-width) var(--primary-border);
+    padding: var(--space-xl);
+    border-radius: var(--radius-lg);
+    border: var(--border);
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: var(--space-md);
     transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .service-card:hover {
     transform: translateY(-5px);
-    box-shadow: 0 10px 25px rgba(60, 131, 246, 0.15);
+    box-shadow: var(--shadow-md);
 }
 
 .service-icon {
     width: 70px;
     height: 70px;
     background-color: var(--primary-background-white);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-sm);
 }
 
 .service-card h3 {
-    font-size: 2rem;
+    font-size: var(--font-xl);
     font-weight: bold;
     color: var(--secondary-text-color);
 }
 
 .service-card p {
-    font-size: 1.4rem;
+    font-size: var(--font-md);
     color: var(--primary-text-color);
     line-height: 1.6;
     flex-grow: 1;
@@ -120,7 +120,7 @@
 
 .service-link {
     color: var(--primary-blue);
-    font-size: 1.4rem;
+    font-size: var(--font-md);
     font-weight: bold;
     transition: color 0.3s ease;
 }
@@ -131,13 +131,13 @@
 
 /* Benefits Section */
 .benefits-section {
-    padding: 6rem 0;
+    padding: var(--space-3xl) 0;
 }
 
 .benefits-content {
     display: flex;
     align-items: center;
-    gap: 4rem;
+    gap: var(--space-2xl);
 }
 
 .benefits-text {
@@ -147,39 +147,39 @@
 .benefits-list {
     display: flex;
     flex-direction: column;
-    gap: 2.5rem;
-    margin-top: 3rem;
+    gap: var(--space-xl);
+    margin-top: var(--space-xl);
 }
 
 .benefit-item {
     display: flex;
-    gap: 2rem;
+    gap: var(--space-lg);
     align-items: flex-start;
 }
 
 .benefit-item svg {
     flex-shrink: 0;
-    margin-top: 0.5rem;
+    margin-top: var(--space-sm);
 }
 
 .benefit-item h3 {
-    font-size: 2rem;
+    font-size: var(--font-xl);
     font-weight: bold;
     color: var(--secondary-text-color);
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-sm);
 }
 
 .benefit-item p {
-    font-size: 1.4rem;
+    font-size: var(--font-md);
     color: var(--primary-text-color);
     line-height: 1.6;
 }
 
 .benefits-image {
     flex: 1;
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow-md);
 }
 
 .benefits-image img {
@@ -191,29 +191,29 @@
 
 /* CTA Section */
 .cta-section {
-    padding: clamp(4rem, 6vw, 6rem) 0;
+    padding: var(--space-section) 0;
     background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-orange) 100%);
-    border-radius: var(--border-radius);
-    margin: clamp(3rem, 5vw, 4rem) 0;
+    border-radius: var(--radius-lg);
+    margin: var(--space-section) 0;
     text-align: center;
 }
 
 .cta-content {
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: var(--space-lg);
     align-items: center;
 }
 
 .cta-content h2 {
-    font-size: 3.5rem;
+    font-size: var(--font-3xl);
     font-weight: bold;
     color: var(--primary-white);
-    margin-bottom: 1rem;
+    margin-bottom: var(--space-md);
 }
 
 .cta-content p {
-    font-size: 1.6rem;
+    font-size: var(--font-lg);
     color: var(--primary-white);
     opacity: 0.95;
     max-width: 70%;
@@ -221,8 +221,8 @@
 
 .cta-buttons {
     display: flex;
-    gap: 1.5rem;
-    margin-top: 1rem;
+    gap: var(--space-md);
+    margin-top: var(--space-md);
 }
 
 .cta-section .btn {
@@ -246,11 +246,11 @@
 }
 
 /* Responsive Design */
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
     .hero-section {
         flex-direction: column;
         text-align: center;
-        gap: 2.5rem;
+        gap: var(--space-xl);
     }
 
     .hero-image {
@@ -259,6 +259,10 @@
 
     .hero-subtitle {
         max-width: 100%;
+    }
+
+    .hero-buttons {
+        justify-content: center;
     }
 
     .benefits-content {
@@ -274,17 +278,17 @@
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
     .hero-title {
-        font-size: 2.6rem;
+        font-size: var(--font-2xl);
     }
 
     .section-title {
-        font-size: 2.2rem;
+        font-size: var(--font-xl);
     }
 
     .cta-content h2 {
-        font-size: 2.2rem;
+        font-size: var(--font-xl);
     }
 
     .hero-buttons {
@@ -310,5 +314,3 @@
         box-shadow: none;
     }
 }
-
-

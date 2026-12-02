@@ -36,29 +36,7 @@ async function downloadBlob(blobName) {
     return downloadResponse;
 }
 
-/**
- * Permanently deletes a blob. Only call this for hard deletes /
- * retention-policy cleanup — normal document deletion should be
- * a soft delete at the DB level (status: 'deleted' / paranoid destroy).
- * @param {string} blobName
- */
-async function deleteBlob(blobName) {
-    const blockBlobClient = containerClient.getBlockBlobClient(blobName);
-    await blockBlobClient.deleteIfExists();
-}
-
-/**
- * Checks a blob exists (useful for validation/debugging).
- * @param {string} blobName
- */
-async function blobExists(blobName) {
-    const blockBlobClient = containerClient.getBlockBlobClient(blobName);
-    return blockBlobClient.exists();
-}
-
 module.exports = {
     uploadBlob,
     downloadBlob,
-    deleteBlob,
-    blobExists,
 };

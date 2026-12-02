@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { Activity, Target, Eye, Heart, Award, Users, Calendar, TrendingUp } from 'lucide-react';
+import PageTitle from '../../Common/PageTitle';
 
 function AboutPage() {
     return (
@@ -7,7 +8,7 @@ function AboutPage() {
             {/* Hero Section */}
             <div className="about-hero">
                 <div className="about-hero-content">
-                    <h1 className="about-hero-title">About MediCare</h1>
+                    <PageTitle title="About" className="about-hero-title">About MediCare</PageTitle>
                     <p className="about-hero-subtitle">
                         We are dedicated to revolutionizing healthcare by making it more accessible, 
                         efficient, and patient-centered. Our mission is to connect patients with 
@@ -71,7 +72,7 @@ function AboutPage() {
                     </div>
                     <div className="story-image">
                         <img 
-                            src="/images/medical-facility2.jpg" 
+                            src="/images/medical-facility2.jpg" width="740" height="493" 
                             alt="MediCare healthcare facility" 
                         />
                     </div>
@@ -119,22 +120,22 @@ function AboutPage() {
                     <h2 className="section-title">MediCare by the Numbers</h2>
                     <div className="stats-grid">
                         <div className="stat-item">
-                            <Users size={48} color="var(--primary-blue)" />
+                            <Users size={48} color="var(--primary-white)" />
                             <div className="stat-number">10,000+</div>
                             <div className="stat-label">Active Patients</div>
                         </div>
                         <div className="stat-item">
-                            <Activity size={48} color="var(--primary-blue)" />
+                            <Activity size={48} color="var(--primary-white)" />
                             <div className="stat-number">500+</div>
                             <div className="stat-label">Qualified Doctors</div>
                         </div>
                         <div className="stat-item">
-                            <Calendar size={48} color="var(--primary-blue)" />
+                            <Calendar size={48} color="var(--primary-white)" />
                             <div className="stat-number">50,000+</div>
                             <div className="stat-label">Appointments Booked</div>
                         </div>
                         <div className="stat-item">
-                            <Award size={48} color="var(--primary-blue)" />
+                            <Award size={48} color="var(--primary-white)" />
                             <div className="stat-number">98%</div>
                             <div className="stat-label">Patient Satisfaction</div>
                         </div>

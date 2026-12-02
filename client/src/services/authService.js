@@ -1,65 +1,41 @@
-const END_POINT = "/api/auth";
+import { HttpError, request } from './http';
+
+const END_POINT = '/api/auth';
 
 export async function loginUser(userData) {
-    const response = await fetch(import.meta.env.VITE_SERVER_URL + END_POINT + '/login', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(userData)
-    });
-
-    if (response.status !== 200) {
-        throw new Error("Login failed!\nWrong email or password!");
-    }
-
-    const data = await response.json();
-
-    sessionStorage.setItem('accessToken', data.accessToken);
-
-    return data;
-}
-
-export async function registerUser(userData) {
-    const response = await fetch(import.meta.env.VITE_SERVER_URL + END_POINT + '/register', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(userData)
-    });
-
-    const data = await response.json();
-
-    if (response.status !== 201) {
-        throw new Error(data.message);
-    }
-}
-
-export async function logOutUser(accessToken) {
-    const response = await fetch(import.meta.env.VITE_SERVER_URL + END_POINT + '/logout', {
-        method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${accessToken}`
+    try {
+        return await request(`${END_POINT}/login`, { method: 'POST', body: userData });
+    } catch (error) {
+        // One sentence for every refusal, so it does not tell which accounts exist
+        if (error.status === 400 || error.status === 401) {
+            throw new HttpError('Login failed! Wrong email or password!', error.status);
         }
-    });
 
-    if (response.status !== 204) {
-        throw new Error("Logout failed!");
+        throw error;
     }
 }
 
-export async function verifyEmail(verificationToken) {
-    const response = await fetch(import.meta.env.VITE_SERVER_URL + END_POINT + '/verify-email', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ verificationToken })
+export function loginWithGoogle(idToken) {
+    return request(`${END_POINT}/google`, {
+        method: 'POST', body: { idToken },
+        failMessage: 'Google sign-in failed!'
     });
+}
 
-    if (response.status !== 202) {
-        throw new Error("Email verification failed!");
-    }
+export function registerUser(userData) {
+    return request(`${END_POINT}/register`, {
+        method: 'POST', body: userData,
+        failMessage: 'Registration failed!'
+    });
+}
+
+export function logOutUser(accessToken) {
+    return request(`${END_POINT}/logout`, { token: accessToken, failMessage: 'Logout failed!' });
+}
+
+export function verifyEmail(verificationToken) {
+    return request(`${END_POINT}/verify-email`, {
+        method: 'POST', body: { verificationToken },
+        failMessage: 'Email verification failed!'
+    });
 }

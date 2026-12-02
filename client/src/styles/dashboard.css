@@ -1,38 +1,40 @@
 #dashboard {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 2rem;
-    padding: 4rem 0rem;
+    gap: var(--space-lg);
+    padding: var(--space-2xl) 0;
+}
+
+#dashboard > .page-title {
+    grid-column: 1 / -1;
 } 
 
 .dash-card {
-    border: var(--primary-border);
-    border-width: var(--border-width);
-    border-radius: var(--border-radius);
-    padding: 2rem;
-    font-size: 1.6rem;
+    border: var(--border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    font-size: var(--font-lg);
     display: flex;
     flex-direction: column;
-    gap: 2.5rem;
+    gap: var(--space-xl);
 } 
 
 .card-header .dash-card-title{
-    margin-top: 1.2rem;
+    margin-top: var(--space-md);
 } 
 
 .card-header p {
-    font-size: 1.2rem;
+    font-size: var(--font-md);
     color: var(--primary-text-color);
 }
 
 .dash-card-btn {
-    border: var(--primary-border);
-    border-width: var(--border-width);
-    border-radius: var(--border-radius);
-    padding: 0.7rem 1.8rem;
+    border: var(--border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-sm) var(--space-lg);
     font-weight: bold;
     cursor: pointer;
-    font-size: 1.3rem;
+    font-size: var(--font-md);
     width: 100%;
     display: block;
     text-align: center;
@@ -40,30 +42,38 @@
     background-color: var(--primary-white);
 } 
 
-.dash-card:nth-child(1) .card-content .dash-card-btn {
+.dash-card:nth-child(2) .card-content .dash-card-btn {
     color: var(--primary-white);
     background-color: var(--primary-blue);
     border-color: var(--primary-blue);
 } 
 
-.dash-card:not(:nth-child(1)) .card-content .dash-card-btn:hover {
+.dash-card:not(:nth-child(2)) .card-content .dash-card-btn:hover {
     color: var(--primary-white);
     background-color: var(--primary-orange);
     border-color: var(--primary-orange);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
     #dashboard {
         grid-template-columns: repeat(2, 1fr);
     }
+
+#dashboard > .page-title {
+    grid-column: 1 / -1;
+}
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
     #dashboard {
         grid-template-columns: 1fr;
     }
 
+#dashboard > .page-title {
+    grid-column: 1 / -1;
+}
+
     .dash-card {
-        padding: 1.6rem;
+        padding: var(--space-md);
     }
 }

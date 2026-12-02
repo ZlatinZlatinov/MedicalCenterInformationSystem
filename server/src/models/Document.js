@@ -50,9 +50,6 @@ const Document = sequelize.define('Document', {
     encryptionKeyId: {
         type: DataTypes.STRING
     },
-    encryptionIV: {
-        type: DataTypes.STRING
-    },
     checkSum: {
         type: DataTypes.STRING,
         allowNull: false

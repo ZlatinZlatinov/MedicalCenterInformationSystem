@@ -4,10 +4,12 @@ const EmailToken = require('../models/EmailToken');
 const Specialties = require('../models/Specialties');
 const Departments = require('../models/Departments');
 const Doctor = require('../models/Doctor');
+const DoctorSpecialty = require('../models/DoctorSpecialty');
 const DoctorSchedule = require('../models/DoctorSchedule');
 const Appointments = require('../models/Appointment');
 const Nurse = require('../models/Nurse');
 const Document = require('../models/Document');
+const TriageLog = require('../models/TriageLog');
 
 async function syncDatabase(force = flase) {
     try {

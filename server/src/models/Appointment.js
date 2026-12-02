@@ -71,20 +71,27 @@ const Appointments = sequelize.define('Appointments', {
     },
     dateTime: {
         type: DataTypes.DATE
+    },
+    // Computed by MySQL (migration 011): NULL for cancelled appointments, otherwise 1. Never written by the app
+    activeSlot: {
+        type: "TINYINT GENERATED ALWAYS AS (CASE WHEN `status` = 'cancelled' THEN NULL ELSE 1 END) VIRTUAL"
     }
 }, {
     tableName: 'appointments',
     timestamps: true,
     underscored: true,
+    defaultScope: {
+        attributes: { exclude: ['activeSlot'] }
+    },
     indexes: [
         // CRITICAL: Unique constraint to prevent double bookings
         // Note: MySQL doesn't support partial indexes with WHERE clauses
-        // Cancelled appointments exclusion must be handled at application level
+        // Cancelled appointments have a NULL active_slot, which the unique index ignores
         // Using snake_case column names since underscored: true converts camelCase to snake_case
         {
             unique: true,
-            fields: ['doctor_id', 'appointment_date', 'appointment_time'],
-            name: 'unique_doctor_datetime'
+            fields: ['doctor_id', 'appointment_date', 'appointment_time', 'active_slot'],
+            name: 'unique_doctor_active_slot'
         },
         // Index for faster queries by doctor and date
         {

@@ -3,7 +3,8 @@ const { sequelize } = require('../config/db');
 const User = require('./User');
 const Departments = require('./Departments');
 const Specialties = require('./Specialties');
-//TODO: Update doctor model, too much collumns
+const DoctorSpecialty = require('./DoctorSpecialty');
+
 const Doctor = sequelize.define('Doctor', {
     id: {
         type: DataTypes.INTEGER,
@@ -17,14 +18,6 @@ const Doctor = sequelize.define('Doctor', {
         allowNull: false,
         references: {
             model: 'users',
-            key: 'id',
-        },
-    },
-    specialtyId: {
-        type: DataTypes.INTEGER,
-        allowNull: false,
-        references: {
-            model: 'specialties',
             key: 'id',
         },
     },
@@ -74,6 +67,14 @@ const Doctor = sequelize.define('Doctor', {
 
 Doctor.belongsTo(User, { foreignKey: 'userId', as: 'User' });
 Doctor.belongsTo(Departments, { foreignKey: 'departmentId', as: 'Department' });
-Doctor.belongsTo(Specialties, { foreignKey: 'specialtyId', as: 'Specialty' });
+
+// M:N relationship with Specialties
+Doctor.belongsToMany(Specialties, {
+    through: DoctorSpecialty,
+    as: 'Specialties',
+    foreignKey: 'doctorId',
+    otherKey: 'specialtyId'
+});
+Doctor.hasMany(DoctorSpecialty, { foreignKey: 'doctorId', as: 'DoctorSpecialties' });
 
 module.exports = Doctor;

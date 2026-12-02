@@ -1,20 +1,24 @@
+import { request } from './http';
+
 const END_POINT = '/api/document';
 
-export async function uploadDocument(payload, accessToken) {
-    const url = import.meta.env.VITE_SERVER_URL + END_POINT + '/'
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'Authorization': `Bearer ${accessToken}`
-        },
-        body: payload
+export function uploadDocument(payload, accessToken) {
+    return request(`${END_POINT}/`, {
+        method: 'POST', body: payload, token: accessToken,
+        failMessage: 'The document could not be uploaded'
     });
+}
 
-    const data = await response.json();
+export function getDocuments(accessToken) {
+    return request(`${END_POINT}/`, {
+        token: accessToken,
+        failMessage: 'Your documents could not be loaded'
+    });
+}
 
-    if (!response.ok) {
-        throw new Error(data?.message);
-    }
-
-    return data;
+export function downloadDocument(documentId, accessToken) {
+    return request(`${END_POINT}/${documentId}/download`, {
+        token: accessToken, asBlob: true,
+        failMessage: 'The document could not be downloaded'
+    });
 }

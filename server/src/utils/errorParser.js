@@ -6,8 +6,14 @@ function errorParser(eror) {
     } else {
         return eror.message;
     }
-} 
+}
+
+// Status code chosen by the service layer; anything unexpected stays a 500
+function getStatusCode(error, fallback = 500) {
+    return error?.statusCode ?? error?.status ?? fallback;
+}
 
 module.exports = {
-    errorParser
+    errorParser,
+    getStatusCode
 }

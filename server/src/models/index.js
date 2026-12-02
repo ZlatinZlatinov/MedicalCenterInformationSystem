@@ -5,16 +5,8 @@ const path = require('path');
 const Sequelize = require('sequelize');
 const process = require('process');
 const basename = path.basename(__filename);
-const env = process.env.NODE_ENV || 'development';
-const config = require(__dirname + '/../config/config.js')[env];
+const { sequelize } = require('../config/db');
 const db = {};
-
-let sequelize;
-if (config.use_env_variable) {
-  sequelize = new Sequelize(process.env[config.use_env_variable], config);
-} else {
-  sequelize = new Sequelize(config.database, config.username, config.password, config);
-}
 
 fs
   .readdirSync(__dirname)
@@ -27,9 +19,31 @@ fs
     );
   })
   .forEach(file => {
-    const model = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
-    db[model.name] = model;
+    const imported = require(path.join(__dirname, file));
+    let model;
+    if (imported && imported.prototype && imported.prototype instanceof Sequelize.Model) {
+      model = imported;
+    } else if (typeof imported === 'function') {
+      model = imported(sequelize, Sequelize.DataTypes);
+    } else {
+      model = imported;
+    }
+    if (model && model.name) {
+      db[model.name] = model;
+    }
   });
+
+// Setup mutual M:N associations between Doctor and Specialties
+if (db.Doctor && db.Specialties && db.DoctorSpecialty) {
+  if (!db.Specialties.associations.Doctors) {
+    db.Specialties.belongsToMany(db.Doctor, {
+      through: db.DoctorSpecialty,
+      as: 'Doctors',
+      foreignKey: 'specialtyId',
+      otherKey: 'doctorId'
+    });
+  }
+}
 
 Object.keys(db).forEach(modelName => {
   if (db[modelName].associate) {

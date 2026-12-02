@@ -1,201 +1,170 @@
-import { useState } from "react";
-import { createSchedule } from "../../../services/doctorService";
-import { useNavigate } from "react-router";
-import { useAuth } from "../../../Hooks/useAuth";
+import { useCallback } from 'react';
+import { useNavigate } from 'react-router';
+import { createSchedule, getOwnSchedule } from '../../../services/doctorService';
+import { useAsync } from '../../../Hooks/useAsync';
+import { useAuth } from '../../../Hooks/useAuth';
+import { useForm } from '../../../Hooks/useForm';
+import { useToast } from '../../../Hooks/useToast';
+import AsyncState from '../../Common/AsyncState';
+import FormField from '../../Common/FormField';
+import FormMessage from '../../Common/FormMessage';
+import PageTitle from '../../Common/PageTitle';
+import SubmitButton from '../../Common/SubmitButton';
 
-const startTime = '09:00';
-const endTime = '17:00';
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const WEEKEND = ['Saturday', 'Sunday'];
+const DURATIONS = { 15: '15 minutes', 30: '30 minutes', 45: '45 minutes', 60: '1 hour' };
+const MAX_PRICE = 500;
 
-function DoctorSchedule() {
+// "10:00:00" → "10:00"
+const toTime = (time, other) => time?.slice(0, 5) ?? other;
+
+// The values of the form for a saved week. Without one: working days from 09:00 to 17:00.
+function toValues({ duration = 15, isFree = false, price = 0, weekDays = [] }) {
+    const values = { duration: String(duration), isFree, price: String(price) };
+
+    for (const day of DAYS) {
+        const saved = weekDays.find(({ dayOfWeek }) => dayOfWeek === day);
+
+        values[`${day}Works`] = weekDays.length > 0 ? Boolean(saved?.isAvailable) : !WEEKEND.includes(day);
+        values[`${day}Start`] = toTime(saved?.startTime, '09:00');
+        values[`${day}End`] = toTime(saved?.endTime, '17:00');
+    }
+
+    return values;
+}
+
+function toWeekDay(values, day) {
+    const isAvailable = values[`${day}Works`];
+
+    return {
+        dayOfWeek: day,
+        isAvailable,
+        startTime: isAvailable ? values[`${day}Start`] : null,
+        endTime: isAvailable ? values[`${day}End`] : null
+    };
+}
+
+function validate(values) {
+    const errors = {};
+    const price = Number(values.price);
+
+    if (values.price === '' || !(price >= 0 && price <= MAX_PRICE)) {
+        errors.price = `Enter a price from 0 to ${MAX_PRICE}.`;
+    }
+
+    for (const day of DAYS.filter((name) => values[`${name}Works`])) {
+        const start = values[`${day}Start`];
+        const end = values[`${day}End`];
+
+        if (!start) {
+            errors[`${day}Start`] = `Enter the start time for ${day}.`;
+        } else if (!end) {
+            errors[`${day}End`] = `Enter the end time for ${day}.`;
+        } else if (start >= end) {
+            errors[`${day}End`] = 'The end time must be after the start time.';
+        }
+    }
+
+    return errors;
+}
+
+function CheckboxField({ id, label, form }) {
+    return (
+        <div className="checkbox-field">
+            <input type="checkbox" name={id} id={id} checked={form.values[id]} onChange={form.handleChange} />
+            <label htmlFor={id}>{label}</label>
+        </div>
+    );
+}
+
+// `saved` is the answer of the server. The form reads it once, so it is shown only after loading.
+function ScheduleForm({ saved, accessToken }) {
     const navigate = useNavigate();
-    const { authUserData } = useAuth();
-    const [formData, setFormData] = useState({
-        duration: '15 minutes',
-        isFree: false,
-        price: 0,
-        step: 15,
-        mondayStart: startTime,
-        mondayEnd: endTime,
-        tuesdayStart: startTime,
-        tuesdayEnd: endTime,
-        wednesdayStart: startTime,
-        wednesdayEnd: endTime,
-        thursdayStart: startTime,
-        thursdayEnd: endTime,
-        fridayStart: startTime,
-        fridayEnd: endTime,
+    const { showSuccess } = useToast();
+
+    const form = useForm(toValues(saved), validate, async (values) => {
+        await createSchedule({
+            price: values.price,
+            duration: Number(values.duration),
+            isFree: values.isFree,
+            weekDays: DAYS.map((day) => toWeekDay(values, day))
+        }, accessToken);
+
+        showSuccess('Your weekly schedule is saved.');
+        navigate('/dashboard');
     });
 
-    function handleOnChange(e) {
-        const name = e.target.name;
-        const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    // The API accepts other durations too: without its own option, the list would show a wrong one
+    const durations = saved.duration ? { [saved.duration]: `${saved.duration} minutes`, ...DURATIONS } : DURATIONS;
 
-        setFormData(prev => ({
-            ...prev,
-            [name]: value
-        }));
-    }
+    return (
+        <form id="doc-schedule-form" className="auth-form" onSubmit={form.handleSubmit} noValidate>
+            {!saved.weekDays?.length && <p>{saved.notice ?? 'You have no saved schedule yet.'}</p>}
 
-    async function handleOnSubmit(e) {
-        e.preventDefault();
+            <fieldset>
+                <legend>Appointment Settings</legend>
 
-        const payload = {
-            price: formData.price,
-            duration: Number(formData.duration.split(' ')[0]),
-            isFree: formData.isFree,
-            weekDays: [
-                {
-                    dayOfWeek: 'Monday',
-                    startTime: formData.mondayStart,
-                    endTime: formData.mondayEnd,
-                    isAvailable: true,
-                },
-                {
-                    dayOfWeek: 'Tuesday',
-                    startTime: formData.tuesdayStart,
-                    endTime: formData.tuesdayEnd,
-                    isAvailable: true,
-                },
-                {
-                    dayOfWeek: 'Wednesday',
-                    startTime: formData.wednesdayStart,
-                    endTime: formData.wednesdayEnd,
-                    isAvailable: true,
-                },
-                {
-                    dayOfWeek: 'Thursday',
-                    startTime: formData.thursdayStart,
-                    endTime: formData.thursdayEnd,
-                    isAvailable: true,
-                },
-                {
-                    dayOfWeek: 'Friday',
-                    startTime: formData.fridayStart,
-                    endTime: formData.fridayEnd,
-                    isAvailable: true,
-                },
-            ]
+                <FormField as="select" label="Appointment Duration" {...form.field('duration')}>
+                    {Object.entries(durations).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                </FormField>
+
+                <CheckboxField id="isFree" label="Free Appointments" form={form} />
+
+                <FormField label="Appointment Price" type="number" min={0} max={MAX_PRICE} step="0.01" {...form.field('price')} />
+            </fieldset>
+
+            {DAYS.map((day) => (
+                <fieldset key={day}>
+                    <legend>{day}</legend>
+
+                    <CheckboxField id={`${day}Works`} label="Working day" form={form} />
+
+                    {form.values[`${day}Works`] && (
+                        <div className="time-row">
+                            <FormField label="Start Time" type="time" {...form.field(`${day}Start`)} />
+                            <FormField label="End Time" type="time" {...form.field(`${day}End`)} />
+                        </div>
+                    )}
+                </fieldset>
+            ))}
+
+            <FormMessage type={form.message?.type}>{form.message?.text}</FormMessage>
+
+            <div className="form-btn">
+                <SubmitButton isBusy={form.isBusy} busyLabel="Saving…">Save</SubmitButton>
+            </div>
+        </form>
+    );
+}
+
+// A doctor who is not approved has no week, and the server refuses to save one. After any other
+// error the form is not shown: saving its defaults would replace the real week.
+async function loadSchedule(accessToken) {
+    try {
+        return await getOwnSchedule(accessToken);
+    } catch (error) {
+        if (error.status === 403) {
+            return { notice: error.message };
         }
 
-        try {
-            await createSchedule(payload, authUserData.accessToken);
-            console.log("Schedule created!");
-            navigate('/dashboard');
-        } catch (error) {
-            console.log(error);
-            alert("Oops, something went wrong!");
-        }
+        throw error;
     }
+}
+
+function DoctorSchedule() {
+    const { authUserData: { accessToken } } = useAuth();
+
+    const load = useCallback(() => loadSchedule(accessToken), [accessToken]);
+    const state = useAsync(load);
 
     return (
         <section id="doc-schedule">
-            <form id="doc-schedule-form" className="auth-form" onSubmit={handleOnSubmit}>
-                <fieldset>
-                    <legend>
-                        <h3>Appointment Settings</h3>
-                    </legend>
+            <PageTitle title="Manage Schedule" />
 
-                    <div className="input-field">
-                        <label htmlFor="duration">Appointment Duration</label>
-                        <select name="duration" id="duration" value={formData.duration} onChange={handleOnChange}>
-                            <option value="15 minutes">15 minutes</option>
-                            <option value="30 minutes">30 minutes</option>
-                            <option value="45 minutes">45 minutes</option>
-                            <option value="1 hour">1 hour</option>
-                        </select>
-                    </div>
-
-                    <div className="input-field">
-                        <label htmlFor="isFree">Free Appointments</label>
-                        <input type="checkbox" name="isFree" id="isFree" checked={formData.isFree} onChange={handleOnChange} />
-                    </div>
-
-                    <div className="input-field">
-                        <label htmlFor="price">Appointment Price</label>
-                        <input type="number" name="price" id="price" value={formData.price} onChange={handleOnChange} />
-                    </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend>
-                        <h3>Weely Schedule</h3>
-                    </legend>
-                    <div className="intput-container">
-                        <h4>Monday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="mondayStart">Start Time</label>
-                                <input type="time" name="mondayStart" id="mondayStart" min={startTime} value={formData.mondayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="mondayEnd">End Time</label>
-                                <input type="time" name="mondayEnd" id="mondayEnd" value={formData.mondayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="intput-container">
-                        <h4>Tuesday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="tuesdayStart">Start Time</label>
-                                <input type="time" name="tuesdayStart" id="tuesdayStart" value={formData.tuesdayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="tuesdayEnd">End Time</label>
-                                <input type="time" name="tuesdayEnd" id="tuesdayEnd" value={formData.tuesdayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="intput-container">
-                        <h4>Wednesday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="wednesdayStart">Start Time</label>
-                                <input type="time" name="wednesdayStart" id="wednesdayStart" value={formData.wednesdayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="wednesdayEnd">End Time</label>
-                                <input type="time" name="wednesdayEnd" id="wednesdayEnd" value={formData.wednesdayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="intput-container">
-                        <h4>Thursday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="thursdayStart">Start Time</label>
-                                <input type="time" name="thursdayStart" id="thursdayStart" value={formData.thursdayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="thursdayEnd">End Time</label>
-                                <input type="time" name="thursdayEnd" id="thursdayEnd" value={formData.thursdayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="intput-container">
-                        <h4>Friday</h4>
-                        <div className="input-field">
-                            <div>
-                                <label htmlFor="fridayStart">Start Time</label>
-                                <input type="time" name="fridayStart" id="fridayStart" value={formData.fridayStart} onChange={handleOnChange} />
-                            </div>
-                            <div>
-                                <label htmlFor="fridayEnd">End Time</label>
-                                <input type="time" name="fridayEnd" id="fridayEnd" value={formData.fridayEnd} onChange={handleOnChange} />
-                            </div>
-                        </div>
-                    </div>
-
-                </fieldset>
-
-                <div className="form-btn">
-                    <input type="submit" className="auth-btn" value="Save" />
-                </div>
-            </form>
+            <AsyncState state={state} loadingText="Loading your schedule…">
+                {(saved) => <ScheduleForm saved={saved} accessToken={accessToken} />}
+            </AsyncState>
         </section>
     );
 }

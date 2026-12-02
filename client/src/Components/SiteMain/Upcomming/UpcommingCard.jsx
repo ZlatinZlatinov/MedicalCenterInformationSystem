@@ -1,45 +1,65 @@
+import { useState } from 'react';
+import { cancelAppointment } from '../../../services/appointmentsService';
+import { useToast } from '../../../Hooks/useToast';
+import { toLongDate } from '../../../utils/date';
+import { closeAndFocusTitle } from '../../../utils/focus';
+import ConfirmDialog from '../../Common/ConfirmDialog';
+import { DataCell } from '../../Common/DataTable';
 
-//On cancel appointment, open modal, so that the user can writa a reason 
+const CAN_BE_CANCELLED = ['pending', 'confirmed'];
 
-import { cancelAppointment } from "../../../services/appointmentsService";
+function UpcommingCard({ appointment, personLabel, accessToken, onCancelled }) {
+    const { showSuccess, showError } = useToast();
+    const [isConfirming, setIsConfirming] = useState(false);
+    const [isBusy, setIsBusy] = useState(false);
 
-// for cancelation and confirm... 
-function UpcommingCard({
-    username, email, appointmentDate,
-    appointmentTime, status, isInitial,
-    appointmentId, accessToken }) {
+    const { id, username, email, appointmentDate, appointmentTime, status, isInitial } = appointment;
+    const when = `${toLongDate(appointmentDate)} at ${appointmentTime.slice(0, 5)}`;
 
-    async function handleCancelAppointment(id, token) {
+    async function handleCancel() {
+        setIsBusy(true);
+
         try {
-            await cancelAppointment(id, token);
-            alert("Cancellation confirmed!");
+            await cancelAppointment(id, accessToken);
+            closeAndFocusTitle(() => setIsConfirming(false));
+            showSuccess('The appointment is cancelled.');
+            onCancelled();
         } catch (error) {
-            console.error(error);
-            alert("Cancellation failed!");
+            setIsConfirming(false);
+            setIsBusy(false);
+            showError(error.message);
         }
     }
 
     return (
-        <div className="management-card">
-            <div className="management-card-column-one">
+        <tr role="row">
+            <DataCell label={personLabel}>
                 <p>{username}</p>
-                <span>{email}</span>
-            </div>
-            <div className="management-card-column-two">
-                <p>{appointmentDate}</p>
-                <span>{appointmentTime}</span>
-            </div>
-            <div className="management-card-colum-three">
-                <p>{status}</p>
-            </div>
-            <div className="management-card-column-four">
-                <p>{isInitial ? 'Initial consultation' : 'Regular consultation'}</p>
-            </div>
-            <div className="management-card-actions">
-                <button>Complete</button>
-                <button onClick={(e) => handleCancelAppointment(appointmentId, accessToken)}>Cancel</button>
-            </div>
-        </div>
+                <p className="field-help">{email}</p>
+            </DataCell>
+            <DataCell label="Date & Time">{when}</DataCell>
+            <DataCell label="Status"><span className={`status status-${status}`}>{status}</span></DataCell>
+            <DataCell label="Notes">{isInitial ? 'Initial consultation' : 'Regular consultation'}</DataCell>
+            <DataCell label="Actions">
+                {CAN_BE_CANCELLED.includes(status)
+                    ? <button type="button" className="table-btn" onClick={() => setIsConfirming(true)}>
+                        Cancel<span className="visually-hidden"> the appointment with {username} on {when}</span>
+                    </button>
+                    : 'None'}
+
+                {isConfirming && (
+                    <ConfirmDialog
+                        title="Cancel this appointment?"
+                        text={`${username}, ${when}. The time becomes free for other patients.`}
+                        confirmLabel={isBusy ? 'Cancelling…' : 'Yes, cancel it'}
+                        cancelLabel="No, keep it"
+                        isBusy={isBusy}
+                        onConfirm={handleCancel}
+                        onCancel={() => setIsConfirming(false)}
+                    />
+                )}
+            </DataCell>
+        </tr>
     );
 }
 

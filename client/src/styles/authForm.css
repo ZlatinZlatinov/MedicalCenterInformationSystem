@@ -5,31 +5,32 @@
 #doctor-register,
 #my-documents {
     display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
     justify-content: center;
     align-items: center;
-    padding: 4rem 0rem;
+    padding: var(--space-2xl) 0;
     background-color: var(--primary-background-white);
     min-height: 80vh;
 } 
 
 .auth-form {
     background-color: var(--primary-white);
-    border: var(--primary-border);
-    border-width: var(--border-width);
-    border-radius: 12px;
-    padding: 3rem 3rem;
+    border: var(--border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-xl) var(--space-xl);
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: var(--space-lg);
     width: 100%;
     max-width: 480px;
 } 
 
 .auth-form label {
-    font-size: 1.5rem;
+    font-size: var(--font-md);
 } 
 
-.auth-form div,
+.auth-form div:not(.google-btn-wrapper *),
 .auth-form input,
 .auth-form select,
 .auth-form textarea {
@@ -40,65 +41,66 @@
     display: flex;
     flex-direction: column;
     text-align: center;
-    gap: 1rem;
+    gap: var(--space-md);
 } 
 
-.form-header span {
+.form-header > p:not(.form-logo) {
     color: var(--primary-text-color);
-    font-size: 1.2rem;
+    font-size: var(--font-md);
 }
 
 .form-heading {
-    font-size: 2.2rem;
+    font-size: var(--font-xl);
 } 
 
 .form-fields {
     display: flex;
     flex-direction: column;
     justify-content: space-evenly;
-    gap: 1rem;
+    gap: var(--space-md);
 }
 
 .form-fields input,
 .form-fields select, 
 .form-fields textarea {
-    border: var(--primary-border);
-    border-width: var(--border-width);
-    border-radius: var(--border-radius);
-    padding: 0.5rem 0.6rem;
-    font-size: 1.4rem;
+    border: var(--border-input);
+    border-radius: var(--radius-lg);
+    padding: var(--space-sm) var(--space-sm);
+    font-size: var(--font-md);
     background-color: var(--primary-background-white);
 } 
 
 .form-fields textarea {
-    height: 10rem;
+    height: 7.5rem;
 }
 
 .form-btn {
-    margin-top: 1rem;
+    margin-top: var(--space-md);
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--space-sm);
 } 
 
 .form-footer {
     text-align: center;
-    font-size: 1.05rem;
+    font-size: var(--font-sm);
 } 
 
 .form-redirect {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.2rem;
+    gap: var(--space-xs);
     color: var(--primary-blue);
-    margin-top: 0.2rem;
+    margin-top: var(--space-xs);
 } 
 
 .form-btn .auth-btn {
+    border-radius: var(--radius-lg);
+    font-weight: bold;
     border: 1px solid var(--primary-blue);
     background-color: var(--primary-blue);
-    color: #ececec;
+    color: var(--primary-white);
 } 
 
 .auth-btn:hover {
@@ -106,7 +108,35 @@
     color: var(--primary-white);
 } 
 
+.oauth-separator {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: var(--space-md) 0 var(--space-md) 0;
+    color: var(--primary-text-color);
+    font-size: var(--font-sm);
+}
+
+.oauth-separator::before,
+.oauth-separator::after {
+    content: '';
+    flex: 1;
+    border-bottom: var(--border);
+}
+
+.oauth-separator span {
+    padding: 0 var(--space-sm);
+}
+
+.google-btn-wrapper {
+    display: flex;
+    justify-content: center;
+    margin-bottom: var(--space-md);
+} 
+
 .blue-redirect {
+    display: inline-flex;
+    align-items: center;
     color: var(--primary-blue);
     text-decoration: underline;
 } 
@@ -115,17 +145,22 @@
     text-align: center;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
     #login-page, 
     #register-page,
     #verify-email,
     #doc-schedule,
     #doctor-register,
     #my-documents {
-        padding: 2.5rem 0rem;
+        padding: var(--space-xl) 0;
     }
 
     .auth-form {
-        padding: 2.4rem 2rem;
+        padding: var(--space-xl) var(--space-lg);
     }
+}
+
+.auth-btn[aria-disabled='true'] {
+    cursor: progress;
+    opacity: 0.85;
 }
