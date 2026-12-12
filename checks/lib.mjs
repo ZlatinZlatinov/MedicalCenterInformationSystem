@@ -3,7 +3,7 @@
 // they cannot tell you the work is good. Only you and the defence can do that.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 
 export const results = [];
 export const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
@@ -131,8 +131,12 @@ export const acceptanceIds = (spec) => {
 
 /** run a command and report what happened, instead of throwing */
 export const run = (cmd, args, { timeout = 180_000, cwd = '.' } = {}) => {
+  // On Windows npm is npm.cmd, which Node will not start unless a shell runs it.
+  const windowsNpm = process.platform === 'win32' && cmd === 'npm';
+  // Quoted: cmd.exe splits an unquoted path at the space in "Program Files".
+  const command = windowsNpm ? `"${join(dirname(process.execPath), 'npm.cmd')}"` : cmd;
   try {
-    const out = execFileSync(cmd, args, { encoding: 'utf8', stdio: 'pipe', timeout, cwd, shell: false });
+    const out = execFileSync(command, args, { encoding: 'utf8', stdio: 'pipe', timeout, cwd, shell: windowsNpm });
     return { code: 0, out };
   } catch (error) {
     return { code: error.status ?? 1, out: `${error.stdout ?? ''}${error.stderr ?? ''}` || String(error.message) };
