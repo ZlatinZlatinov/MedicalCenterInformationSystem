@@ -11,7 +11,7 @@ process.env.DOTENV_CONFIG_QUIET = 'true';
 
 // A client may pass an unset variable as '' or as its own placeholder; then server/.env decides
 if (['', '$MCP_TOKEN', '${MCP_TOKEN}'].includes(process.env.MCP_TOKEN)) {
-    delete process.env.MCP_TOKEN;
+    Reflect.deleteProperty(process.env, 'MCP_TOKEN');
 }
 
 // The server starts from the root folder, so server/.env is named by its full path
